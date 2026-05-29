@@ -25,7 +25,7 @@ Move the required configuration and asset files into your newly created widget d
 ## Wiring WSL Commands
 WigiDash operates in Windows, while Wigi-LLM scripts run in WSL2. You must bridge these environments using the `wsl --exec` command.
 * In your `buttons.json`, format the `scriptPath` as follows:
-  `"scriptPath": "wsl --exec /home/user/scripts/router-control.sh switch model-name"`
+  `"scriptPath": "wsl --exec /home/YOUR_USER/wigi-llm/scripts/router-control.sh switch model-name"`
 * The `wsl --exec` prefix passes the execution directly to the WSL2 Linux environment.
 * Verify that all target bash scripts have execution permissions applied within WSL2 (`chmod +x /path/to/script.sh`).
 

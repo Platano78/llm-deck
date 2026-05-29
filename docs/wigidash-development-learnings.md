@@ -7,7 +7,7 @@ Reference for future development on this repo. Captures what would be expensive 
 ## Project at-a-glance
 
 - **Repo**: https://github.com/Platano78/wigi-llm (public, MIT)
-- **Local path**: `/home/platano/project/wigi-llm`
+- **Local path**: `~/wigi-llm` (clone anywhere; scripts resolve their own dir)
 - **Daily-driver widget**: LLMLauncherWidget (GUID `B8C9D0E1-F2A3-4567-8901-BCDEF1234567`)
 - **LLM-server widgets**: LLMStatsWidget, LLMStatusWidget, LLMBrainMonitorWidget (cockpit + autopilot game), LLMControlCenter, LLMModelSelector, LLMRouterStatus
 - **MCP / Claude Code widgets**: MCPPulseWidget (canonical MCP viz — topology + activity), ContextMonitorWidget (Claude Code burn-rate), IntegrationHealthWidget (service start/stop), ControlPanelWidget (action buttons)
@@ -58,13 +58,18 @@ A new widget GUID has no deployed DLL yet, so first-time deploys go through with
 
 ### Build script convention
 
+Each widget's `build.bat` locates the VS toolchain with `vswhere` so it works on any edition (Community/Professional/Enterprise/Preview/Build Tools) — never hardcode a VsDevCmd path:
+
 ```batch
 @echo off
-echo Building <WidgetName>...
-call "C:\Program Files\Microsoft Visual Studio\2022\Preview\Common7\Tools\VsDevCmd.bat" 2>nul
+setlocal
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not exist "%VSWHERE%" set "VSWHERE=%ProgramFiles%\Microsoft Visual Studio\Installer\vswhere.exe"
+for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -prerelease -products * -requires Microsoft.Component.MSBuild -property installationPath`) do set "VSINSTALL=%%i"
+call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" >nul
 msbuild <WidgetName>.csproj /t:Build /p:Configuration=Release /v:minimal
-echo.
 echo Build completed with exit code: %ERRORLEVEL%
+endlocal
 ```
 
 **Don't include `pause`** at the end — blocks cmd.exe interop. **Configuration=Release** for production; Debug builds work but ship larger PDBs.
@@ -499,7 +504,7 @@ pi --print --provider llama --model general-qwen36-35b \
 - `master` is always green and deployable
 - Each commit corresponds to one logical change with a detailed message (the why, not just the what)
 - Commits include `Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>` when AI-assisted
-- `docs/` contains plans (e.g., `inference-fingerprint-plan.md`) and learnings (this file)
+- `docs/` contains development learnings (this file) and `screenshots/`
 - `.gitignore` excludes `bin/`, `obj/`, `*.dll`, `*.pdb`, IDE files
 
 ---
@@ -585,7 +590,7 @@ From Windows side, the file is at `\\wsl.localhost\<distro>\home\<user>\.claude\
 
 ### Dead sources — don't use
 
-- **`http://127.0.0.1:3457/api/stats`** — old MCPNeuralPulse data source. Returns HTTP 000 (connection refused) as of 2026-05-08. The custom stats server it depended on is gone.
+- A custom local stats HTTP endpoint an early widget prototype polled — the server it depended on no longer exists, so don't wire widgets to bespoke local stats servers; poll the router/gateway directly.
 - **`/dev/shm/claude_statusline.json`** and **`~/.claude/*statusline*.json`** — never existed. The `statusline.py` script exists with a config but doesn't generate a JSON output file. Several PRDs assumed this file existed; they were wrong.
 
 ### MCPPulse widget usage

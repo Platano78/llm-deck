@@ -24,6 +24,10 @@ The repo also includes a suite of experimental C# widgets (model dashboards, bra
 
 ## LLM Launcher (the main event)
 
+![LLM Launcher on the WigiDash panel](docs/screenshots/llmlauncher.png)
+
+*The launcher on the panel: a tap-to-switch grid of model buttons. Active models glow (Router ON, OmniCoder); the top bar shows the live loaded model, and a dedicated KILL button flushes VRAM.*
+
 **Type:** C# WigiDash widget driven by a `buttons.json` config.
 
 Architecturally a hybrid: a compiled C# widget DLL handles rendering, polling, and click dispatch; a JSON config file drives what each button does. End users typically only edit the JSON — the DLL stays as-is.
@@ -34,7 +38,7 @@ Architecturally a hybrid: a compiled C# widget DLL handles rendering, polling, a
 - **Remote monitoring** — poll models running on other machines across your network
 - **Kill switch** — dedicated button to unload everything and flush VRAM
 
-**Source:** `wigidash/src/LLMLauncherWidget/` — ~2,100 lines of C# / XAML. Build with `build.bat`, deploy with `deploy.bat`.
+**Source:** `wigidash/src/LLMLauncherWidget/` — ~2,400 lines of C# / XAML. Build with `build.bat`, deploy with `deploy.bat`.
 
 **Config examples:**
 
@@ -71,6 +75,34 @@ Core bash script that interfaces with the llama.cpp router API. This is what the
 ./scripts/router-control.sh status
 ./scripts/router-control.sh list
 ```
+
+> `router-control.sh` sources `vram-utils.sh` from the same directory — keep the two together. It also calls `start-router.sh` to auto-start the router. All three ship in `scripts/`.
+
+### start-router.sh
+
+Manages the llama.cpp router server lifecycle. This is what the WigiDash **Router ON** button runs (`start-router.sh start`), and what `router-control.sh` calls to auto-start the router.
+
+| Command | Description |
+|---------|-------------|
+| `start` | Launch the router server in the background and wait for `/health` |
+| `stop` | Graceful shutdown, force-kill fallback |
+| `restart` | Stop, then start |
+| `status` | Show PID, health, and loaded models |
+| `logs` | Follow the server log (`tail -f`) |
+
+It expects a `llama-server` binary and a models-preset config. Point it at yours with environment variables instead of editing the script:
+
+| Env var | Default | What it sets |
+|---|---|---|
+| `LLAMA_SERVER_BIN` | `./build/bin/llama-server` | Path to the `llama-server` binary |
+| `ROUTER_CONFIG` | `./router-config.ini` | Path to your `--models-preset` config |
+| `ROUTER_PORT` | `8081` | Port the router listens on |
+
+> `router-config.ini` is your own llama.cpp models-preset file (which presets exist, their model paths, GPU layers, etc.) — it's per-user and not bundled in this repo, exactly like `buttons.json`.
+
+### kill-all-llm.sh
+
+The **KILL** button's script. Stops the router gracefully via `start-router.sh stop`, force-kills any stray `llama-server` processes, and verifies the router port (`8081`) is released — flushing VRAM in one tap.
 
 ### gpu-vram-server.py
 
@@ -123,16 +155,18 @@ The WigiDash runs on Windows. Model management scripts live in WSL2. The `wsl --
 - **NVIDIA GPU** with `nvidia-smi` available
 - **llama.cpp** running in router mode — or any OpenAI-compatible local LLM server
 - **jq** in WSL (`sudo apt-get install jq`) — required by `router-control.sh`
-- **Visual Studio 2022 + .NET Framework 4.7.2** — for building the LLM Launcher widget DLL or any of the experimental C# widgets
+- **Visual Studio 2022 / MSBuild + .NET Framework 4.7.2** — for building any C# widget. This is *classic* .NET; the modern `dotnet` CLI can't build it (see [Building](#building))
+- **`WigiDashWidgetFramework.dll`** — the WigiDash SDK assembly every widget links against. It's not redistributed in this repo; copy it from your WigiDash Manager install next to each widget's `.csproj`. (Context Monitor and Control Panel also need `Newtonsoft.Json.dll`.)
 
 ---
 
 ## Quick Start
 
 1. Install WigiDash Manager
-2. Build the LLM Launcher widget:
+2. Build the LLM Launcher widget (see [Building a widget yourself](#building-a-widget-yourself) for full requirements):
    ```bash
    cd wigidash/src/LLMLauncherWidget
+   # First: copy WigiDashWidgetFramework.dll from your WigiDash Manager install into this folder
    build.bat
    deploy.bat
    ```
@@ -167,6 +201,11 @@ The WigiDash runs on Windows. Model management scripts live in WSL2. The `wsl --
     "buttonSpacing": 8,
     "buttonPadding": 4
   },
+  "router": {
+    "host": "127.0.0.1",
+    "port": 8081
+  },
+  "serverPorts": [8081],
   "buttons": [
     {
       "id": "model-a",
@@ -185,11 +224,22 @@ The WigiDash runs on Windows. Model management scripts live in WSL2. The `wsl --
 }
 ```
 
+**Top-level keys** (all optional — omit them and the defaults below apply, so existing configs keep working):
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `router.host` | `127.0.0.1` | Host the launcher queries for router status (`/models`, `/metrics`) |
+| `router.port` | `8081` | Port for that router status query |
+| `serverPorts` | `[8081]` | Local ports the **KILL** button scans to decide whether any LLM server is still alive. List every port one of your start buttons can leave a server on. |
+
+**Per-button fields:**
+
 | Field | Description |
 |-------|-------------|
 | `id` | Unique button identifier |
 | `displayName` | Label shown on the WigiDash |
 | `scriptPath` | Command executed on tap. Use `wsl --exec` to bridge to WSL2 scripts |
+| `stopScriptPath` | Optional. If set, the button toggles: `scriptPath` runs when stopped, `stopScriptPath` when running (e.g. `docker start`/`docker stop`) |
 | `port` | Port to poll for health checks. Set to `-1` for non-pollable buttons (like kill) |
 | `pollHost` | IP for remote health polling. Omit for localhost |
 | `expectedModel` | Model name to match against the router's loaded model |
@@ -202,35 +252,52 @@ The WigiDash runs on Windows. Model management scripts live in WSL2. The `wsl --
 
 ## Experimental: C# Widgets
 
-> **Status: experimental.** These widgets compile and run, but I rarely use them in daily practice — the buttons.json launcher above covers most of what I actually need. They live here as reference implementations for anyone who wants to build custom WigiDash widgets in C#, or fork pieces of them. Don't expect the same level of polish or stability as the launcher.
+> **Status: experimental.** These widgets compile and run, but I rarely use them in daily practice — the buttons.json launcher above covers most of what I actually need. They live here as reference implementations for anyone who wants to build custom WigiDash widgets in C#, or fork pieces of them. Don't expect the same level of polish or stability as the launcher. Like the launcher, they ship as **source** — see [Building a widget yourself](#building-a-widget-yourself); there are no prebuilt DLLs to drop in.
+
+A few of them running on the panel:
+
+| | |
+|---|---|
+| **LLM Control Center** — model dashboard, VRAM bar, port health | **LLM Model Selector** — dropdown picker with load/unload |
+| ![LLM Control Center](docs/screenshots/llmcontrolcenter.png) | ![LLM Model Selector](docs/screenshots/llmmodelselector.png) |
+| **LLM Brain Monitor** — cockpit (gauges + VRAM) | **LLM Brain Monitor** — hidden "autopilot" game mode (tok/s flies the ship) |
+| ![LLM Brain Monitor cockpit](docs/screenshots/brainmonitorA.png) | ![LLM Brain Monitor autopilot](docs/screenshots/brainmonitorB.png) |
+| **MCP Pulse** — MCP server topology + health | **Clipboard Agent** — clipboard → LLM action grid |
+| ![MCP Pulse](docs/screenshots/mcppulse.png) | ![Clipboard Agent](docs/screenshots/clipboardagent.png) |
+| **Context Monitor** — multi-session context %, mascot, 5h/7d quota | **LLM Stats** — glanceable tokens/sec (shown offline) |
+| ![Context Monitor](docs/screenshots/contextmanager.png) | ![LLM Stats](docs/screenshots/llmstats.png) |
+| **Integration Health** — service status + start/stop/restart | |
+| ![Integration Health](docs/screenshots/integrationhealth.png) | |
 
 A growing collection of C# widgets sharing common helpers (`GpuInfo.cs`, `WslPaths.cs`). All target .NET Framework 4.7.2 and reference `WigiDashWidgetFramework.dll`. Most also pin `LangVersion 5` (intentional — the WigiDash framework was historically wired against the C# 5 surface, and the launcher + newer widgets stick to that for parity; a few older imported widgets use C# 6+ syntax and will be normalized over time).
 
+Every widget below is **experimental** (only the LLM Launcher above is a daily-driver). Each row lists the widget's on-panel display name and its source folder under `wigidash/src/`.
+
 **LLM server management:**
 
-| Widget | Purpose |
-|--------|---------|
-| **LLM Control Center** | Full model dashboard: load/unload/switch buttons, VRAM bar, model dropdown, tokens/sec, port health |
-| **LLM Brain Monitor** | Full-screen 4×2 visual: animated waveform, VRAM gauge, KV cache, context window, tokens/sec, loading animations |
-| **LLM Router Status** | Compact router health: VRAM bar with green/yellow/red thresholds, switch timing, pending requests, remote GPU support |
-| **LLM Model Selector** | Minimal model picker: list with loaded indicators, VRAM display, tap-to-switch |
-| **LLM Monitor** | LLM server health monitor — polls `/health` and `/v1/models` on llama.cpp / vLLM / Ollama-style endpoints. Different from Stats (which is tokens/sec) |
-| **LLM Stats** | Live tokens/sec readout for the loaded model — small, glanceable |
+| Widget | Folder | Purpose |
+|--------|--------|---------|
+| **LLM Control Center** | `LLMControlCenterWidget/` | Full model dashboard: load/unload/switch buttons, VRAM bar, model dropdown, tokens/sec, port health |
+| **LLM Brain Monitor** | `LLMBrainMonitorWidget/` | Full-screen 4×2 visual: animated waveform, VRAM gauge, KV cache, context window, tokens/sec, loading animations |
+| **LLM Router Status** | `LLMRouterStatusWidget/` | Compact router health: VRAM bar with green/yellow/red thresholds, switch timing, pending requests, remote GPU support. Router URL is editable in the widget's settings panel |
+| **LLM Model Selector** | `LLMModelSelectorWidget/` | Minimal model picker: list with loaded indicators, VRAM display, tap-to-switch. Router URL is editable in the widget's settings panel |
+| **LLM Monitor** | `LLMStatusWidget/` | LLM server health monitor — polls `/health` and `/v1/models` on llama.cpp / vLLM / Ollama-style endpoints. Different from Stats (which is tokens/sec) |
+| **LLM Stats** | `LLMStatsWidget/` | Live tokens/sec readout for the loaded model — small, glanceable |
 
 **MCP & Claude Code integration:**
 
-| Widget | Purpose |
-|--------|---------|
-| **MCP Pulse** | Live MCP server topology + tool-call activity visualization. Polls the MCP gateway `/health` for server-state nodes, tails `mcp.log` for activity beams. Three render modes via double-tap: full / topology-only / activity-only |
-| **Context Monitor** | Claude Code context watcher across all live sessions. Reads per-session statusline files from `/dev/shm/claude_statusline_*.json` for context %, filters sessions inactive for >10 min, sorts by most-recent activity. Top-right shows your Anthropic 5h/7d subscription quota (`/dev/shm/claude_usage_cache.json`) with reset countdown — same data `ccstatusline` reads. Animated procedural pixel mascot whose mood tracks the top session's tier (calm / busy / alarm). Three animation intensities via `CC_ANIMATION_INTENSITY` env var. |
-| **Integration Health** | Service health for a stack of HTTP/WSL services with start/stop/restart actions. Configurable PowerShell trigger script |
-| **Control Panel** | Quick-action button grid for git / build / test / deploy commands. Configurable shell-out per button |
+| Widget | Folder | Purpose |
+|--------|--------|---------|
+| **MCP Pulse** | `MCPPulseWidget/` | Live MCP server topology + tool-call activity visualization. Polls the MCP gateway `/health` for server-state nodes, tails `mcp.log` for activity beams. Three render modes via double-tap: full / topology-only / activity-only |
+| **Context Monitor** | `ContextMonitorWidget/` | Claude Code context watcher across all live sessions. Reads per-session statusline files from `/dev/shm/claude_statusline_*.json` for context %, filters sessions inactive for >10 min, sorts by most-recent activity. Top-right shows your Anthropic 5h/7d subscription quota (`/dev/shm/claude_usage_cache.json`) with reset countdown — same data `ccstatusline` reads. Animated procedural pixel mascot whose mood tracks the top session's tier (calm / busy / alarm). Three animation intensities via `CC_ANIMATION_INTENSITY` env var. **Needs `Newtonsoft.Json.dll`.** |
+| **Integration Health** | `IntegrationHealthWidget/` | Service health for a stack of HTTP/WSL services with start/stop/restart actions. Configurable PowerShell trigger script |
+| **Control Panel** | `ControlPanelWidget/` | Quick-action button grid for git / build / test / deploy commands. Configurable shell-out per button. **Needs `Newtonsoft.Json.dll`.** |
 
 **Other:**
 
-| Widget | Purpose |
-|--------|---------|
-| **Clipboard Agent** | Hardware clipboard → LLM pipeline. Detects content type (code/JSON/URL/text), runs Summarize/Refactor/Explain/Fix-Bug actions on any OpenAI-compatible endpoint, writes result back to clipboard. Auto-discovers llama.cpp (8081), LM Studio (1234), vLLM (8000), Ollama (11434), Text Generation WebUI (5000) |
+| Widget | Folder | Purpose |
+|--------|--------|---------|
+| **Clipboard Agent** | `ClipboardAgentWidget/` | Hardware clipboard → LLM pipeline. Detects content type (code/JSON/URL/text), runs Summarize/Refactor/Explain/Fix-Bug actions on any OpenAI-compatible endpoint, writes result back to clipboard. Auto-discovers llama.cpp (8081), LM Studio (1234), vLLM (8000), Ollama (11434), Text Generation WebUI (5000) |
 
 **Shared helpers — `wigidash/src/Shared/`:**
 
@@ -254,21 +321,63 @@ Env vars are read from the registry at process start, which means **Explorer.exe
 
 For the development gotchas list (build flow, threading rules, .NET 4.7.2 / LangVersion 5 limits), see [`docs/wigidash-development-learnings.md`](docs/wigidash-development-learnings.md).
 
-### Building
+### Building a widget yourself
 
-Each widget compiles to a GUID-named DLL. From a Developer Command Prompt, WSL, or PowerShell:
+Want to build one of these (or fork one into your own widget)? Here's everything you need.
 
-```bash
-msbuild WidgetName.csproj /t:Build /p:Configuration=Release
+#### What you'll need
+
+| Requirement | Notes |
+|---|---|
+| **Windows 10/11** | The widgets are WPF/WinForms on .NET Framework — Windows only. (You can build from WSL via `cmd.exe` interop, but the toolchain itself is Windows.) |
+| **[Visual Studio 2022 or newer](https://visualstudio.microsoft.com/downloads/)** (Community is free) *or* **Build Tools for Visual Studio** | Either works — `build.bat` finds whichever you have via `vswhere`. Install the **".NET desktop development"** workload. Build Tools is the smaller, IDE-less option on that same download page (under "Tools for Visual Studio" → "Build Tools for Visual Studio"). |
+| **[.NET Framework 4.7.2 Developer Pack](https://dotnet.microsoft.com/download/dotnet-framework/net472)** | The *classic* .NET Framework targeting pack MSBuild compiles against. The ".NET desktop development" workload normally installs it; if a build complains the **v4.7.2** target isn't installed, get the **Developer Pack** (offline installer) from this link. ⚠️ This is **.NET Framework**, *not* modern .NET — the **`dotnet` CLI / .NET SDK (5/6/7/8/9…) cannot build these projects**. You must use **MSBuild** (from VS or Build Tools) with this 4.7.2 pack; a newer .NET SDK alone will not work. |
+| **`WigiDashWidgetFramework.dll`** | The WigiDash SDK assembly **every** widget links against. Not redistributed here (`*.dll` is git-ignored). Copy it out of your **WigiDash Manager** install and drop it next to the widget's `.csproj`. |
+| **`Newtonsoft.Json.dll`** | Only for **Context Monitor** and **Control Panel**. Get it from NuGet (`Newtonsoft.Json`, 13.x for net472) and drop it next to those two `.csproj` files. |
+| **G.SKILL WigiDash + WigiDash Manager** | To actually run the widget you build. |
+
+> Dependencies are referenced by **bare filename** (`HintPath` = filename only), so each required `.dll` must sit **in the same folder as the `.csproj`** before you build. A fresh clone ships **no** DLLs — supply your own as above. Most widgets pin `LangVersion 5` (the framework was historically wired against the C# 5 surface); a few imported ones use C# 6+.
+
+#### Build
+
+Each widget folder has a `build.bat` that first checks the .NET Framework 4.7.2 targeting pack is installed (and prints the Developer Pack link above if it isn't — no cryptic MSBuild error), then locates your VS/Build Tools install automatically via `vswhere` (so it works on Community/Professional/Enterprise/Preview/Build Tools), and builds Release:
+
+```bat
+cd wigidash\src\LLMLauncherWidget
+build.bat
 ```
 
-The compiled DLL goes into:
+Or build by hand from a **Developer Command Prompt for VS 2022** (any edition):
+
+```bat
+msbuild LLMLauncherWidget.csproj /t:Build /p:Configuration=Release
+```
+
+The output is a **GUID-named DLL** (the widget's ID), e.g. `bin\Release\B8C9D0E1-….dll`.
+
+#### Deploy
+
+> **Heads up:** this repo ships **source only — there are no prebuilt DLLs** (`*.dll` is git-ignored). You can't drop a clone straight onto the panel; every widget you want must be **built first** (above), then deployed.
+
+Every widget has a `deploy.bat` that copies the built DLL — plus `icon.png` and `Newtonsoft.Json.dll` when present — into the WigiDash widgets directory:
 
 ```
 %APPDATA%\G.SKILL\WigiDashManager\Widgets\{WIDGET-GUID}\
 ```
 
-All C# widgets reference `wigidash/src/Shared/GpuInfo.cs` as a linked file — if you build outside Visual Studio, make sure this path resolves correctly.
+```bat
+cd wigidash\src\LLMLauncherWidget
+deploy.bat
+```
+
+Then **restart WigiDash Manager** to load it. Notes:
+- **Context Monitor** and **Control Panel** depend on `Newtonsoft.Json.dll` at runtime — `deploy.bat` copies it next to the widget DLL automatically (so make sure it was in the build folder).
+- For the **LLM Launcher**, also drop your `buttons.json` and model icons into that same folder (per-user config, not bundled in the DLL).
+- If a deploy fails with "access denied", the widget is live on a tile — **fully exit** WigiDash Manager from the system tray (not just close the window), then re-run `deploy.bat`.
+
+#### Rolling your own from scratch
+
+A widget is a class implementing the WigiDash framework interfaces, identified by a **unique GUID** (generate a fresh one — don't reuse these). Reference `WigiDashWidgetFramework.dll`, target .NET Framework 4.7.2, and use the existing widgets as templates. The experimental widgets also share `wigidash/src/Shared/GpuInfo.cs` and `WslPaths.cs` as linked files (`..\Shared\…`) — the LLM Launcher is self-contained and depends on neither. Read [`docs/wigidash-development-learnings.md`](docs/wigidash-development-learnings.md) first: it documents the build flow, threading rules, and the .NET 4.7.2 / LangVersion 5 gotchas that are expensive to rediscover.
 
 ---
 
@@ -280,7 +389,10 @@ wigi-llm/
 ├── CLAUDE.md
 ├── LICENSE
 ├── scripts/
-│   ├── router-control.sh          # CLI wrapper for llama.cpp router API
+│   ├── router-control.sh          # CLI wrapper for llama.cpp router API (the main command)
+│   ├── start-router.sh            # Router server lifecycle (start/stop/status)
+│   ├── kill-all-llm.sh            # KILL button: stop router + flush VRAM
+│   ├── vram-utils.sh              # VRAM helpers sourced by router-control.sh
 │   └── gpu-vram-server.py         # Remote GPU VRAM HTTP server
 └── wigidash/
     ├── README.md                   # WigiDash-specific setup guide
@@ -297,8 +409,8 @@ wigi-llm/
         ├── LLMBrainMonitorWidget/    # [experimental] Full-screen brain visualization
         ├── LLMRouterStatusWidget/    # [experimental] Compact router health display
         ├── LLMModelSelectorWidget/   # [experimental] Minimal model picker
-        ├── LLMStatsWidget/           # [experimental] Tokens/sec readout
-        ├── LLMStatusWidget/          # [experimental] LLM server health monitor
+        ├── LLMStatsWidget/           # [experimental] "LLM Stats" — tokens/sec readout
+        ├── LLMStatusWidget/          # [experimental] "LLM Monitor" — LLM server health monitor
         ├── MCPPulseWidget/           # [experimental] MCP topology + activity visualization
         ├── ContextMonitorWidget/     # [experimental] Claude Code token-budget watcher
         ├── IntegrationHealthWidget/  # [experimental] Service health + start/stop actions
@@ -307,6 +419,10 @@ wigi-llm/
 ```
 
 ---
+
+## Working with an AI assistant
+
+This repo was built with [Claude Code](https://claude.com/claude-code) and is meant to be LLM-navigable. The build is fiddly (the WigiDash SDK DLL, per-widget GUIDs, the WSL bridge, .NET Framework 4.7.2), so if any of it trips you up, point your AI assistant at the cloned repo and let it walk you through building, deploying, or adapting a widget. The repo's `CLAUDE.md` gives an assistant the project rules and structure up front.
 
 ## License
 

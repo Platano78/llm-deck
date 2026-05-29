@@ -8,7 +8,10 @@ Six C# WigiDash widgets that turn the panel into a dedicated control surface for
 
 ## Key Files
 
-- `scripts/router-control.sh` — CLI wrapper for llama.cpp router API
+- `scripts/router-control.sh` — CLI wrapper for llama.cpp router API (sources `vram-utils.sh`, calls `start-router.sh`)
+- `scripts/start-router.sh` — Router server lifecycle (start/stop/status); the "Router ON" button runs this
+- `scripts/kill-all-llm.sh` — KILL button script: stops router + flushes VRAM
+- `scripts/vram-utils.sh` — VRAM helper functions sourced by router-control.sh
 - `scripts/gpu-vram-server.py` — Remote GPU VRAM HTTP server
 - `wigidash/examples/` — Example buttons.json configurations
 - `wigidash/icons/` — Pixel art icon set for model buttons
