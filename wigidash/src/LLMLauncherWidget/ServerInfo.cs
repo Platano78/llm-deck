@@ -2,7 +2,7 @@ using System;
 
 namespace LLMLauncherWidget
 {
-    public enum ServerType { Unknown, LlamaCpp, VLLM, Ollama, LMStudio, AgentGenesis, Generic }
+    public enum ServerType { Unknown, LlamaCpp, VLLM, Ollama, LMStudio, Generic }
     public enum ServerStatus { Offline, Online, Loading, HighLatency, Error }
 
     public class ServerInfo

@@ -1,32 +1,46 @@
 @echo off
-echo Building LLMModelSelectorWidget...
+REM Build LLM Model Selector Widget against .NET Framework 4.7.2. You need, on Windows:
+REM   1. Visual Studio 2022+ OR Build Tools (any edition) with MSBuild
+REM      https://visualstudio.microsoft.com/downloads/  (".NET desktop development" workload)
+REM   2. .NET Framework 4.7.2 Developer Pack (the classic targeting pack)
+REM      https://dotnet.microsoft.com/download/dotnet-framework/net472
+REM   3. WigiDashWidgetFramework.dll in this folder (see the repo README)
+REM The modern `dotnet` CLI / .NET SDK CANNOT build this project - it needs full MSBuild.
 
-REM Find MSBuild
-set MSBUILD="C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe"
-if not exist %MSBUILD% (
-    set MSBUILD="C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
-)
-if not exist %MSBUILD% (
-    echo MSBuild not found. Please install Visual Studio or Build Tools.
-    pause
-    exit /b 1
-)
+setlocal
 
-REM Build the project
-%MSBUILD% LLMModelSelectorWidget.csproj /p:Configuration=Release /p:Platform="Any CPU" /v:minimal
+REM 1. Verify the .NET Framework 4.7.2 targeting pack is installed (machine-wide, any-VS).
+set "REFASM=%ProgramFiles(x86)%\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2"
+if not exist "%REFASM%" goto :no_pack
 
-if %ERRORLEVEL% EQU 0 (
-    echo.
-    echo Build successful!
-    echo Output: bin\Release\LLMModelSelectorWidget.dll
-    echo.
-    echo To install:
-    echo 1. Copy DLL to WigiDash widgets folder
-    echo 2. Restart WigiDash
-    echo 3. Add widget from menu
-) else (
-    echo.
-    echo Build failed with error code %ERRORLEVEL%
-)
+REM 2. Locate any MSBuild-capable VS / Build Tools install (edition-agnostic).
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not exist "%VSWHERE%" set "VSWHERE=%ProgramFiles%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not exist "%VSWHERE%" goto :no_vs
+set "VSINSTALL="
+for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -prerelease -products * -requires Microsoft.Component.MSBuild -property installationPath`) do set "VSINSTALL=%%i"
+if not defined VSINSTALL goto :no_vs
 
-pause
+echo Building LLM Model Selector Widget using "%VSINSTALL%"...
+call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat"
+msbuild LLMModelSelectorWidget.csproj /t:Build /p:Configuration=Release /v:minimal
+echo.
+echo Build completed with exit code: %ERRORLEVEL%
+goto :end
+
+:no_pack
+echo [ERROR] .NET Framework 4.7.2 targeting pack not found at:
+echo         %REFASM%
+echo         Install the ".NET desktop development" workload in Visual Studio, or the
+echo         .NET Framework 4.7.2 Developer Pack: https://dotnet.microsoft.com/download/dotnet-framework/net472
+echo         The modern dotnet CLI / .NET SDK cannot build this; you need MSBuild + this pack.
+exit /b 1
+
+:no_vs
+echo [ERROR] No MSBuild-capable Visual Studio / Build Tools install found.
+echo         Install VS 2022+ or Build Tools from https://visualstudio.microsoft.com/downloads/
+echo         with the ".NET desktop development" workload.
+exit /b 1
+
+:end
+endlocal

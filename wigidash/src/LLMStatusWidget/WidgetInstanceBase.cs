@@ -40,8 +40,8 @@ namespace LLMStatusWidget
         public string OfflineImagePath { get; set; }
         public int PollingIntervalMs { get; set; }
 
-        // Multi-port monitoring (dynamic - easily add/remove ports)
-        // 8083=OrchGPU, 8085=OrchCPU (CPU orchestrator for VRAM efficiency)
+        // Multi-port monitoring (dynamic - edit MonitoredPorts/PortLabels to taste).
+        // Defaults cover the common local LLM servers; PortStatus auto-sizes to match.
         public int[] MonitoredPorts { get; set; }
         public string[] PortLabels { get; set; }
         public ServerStatus[] PortStatus { get; set; }
@@ -51,13 +51,13 @@ namespace LLMStatusWidget
 
         protected void InitializeDefaults()
         {
-            ServerUrl = "http://localhost:8080/health";
+            ServerUrl = "http://localhost:8081/health";
             OnlineImagePath = "";
             OfflineImagePath = "";
             PollingIntervalMs = 5000;
-            MonitoredPorts = new int[] { 8080, 8081, 8083, 8085, 1234, 8765, 3457 };
-            PortLabels = new string[] { "Genesis", "LLM", "OrchGPU", "OrchCPU", "LMStudio", "REST", "Gateway" };
-            PortStatus = new ServerStatus[7];
+            MonitoredPorts = new int[] { 8081, 8000, 1234, 11434, 5000 };
+            PortLabels = new string[] { "llama.cpp", "vLLM", "LM Studio", "Ollama", "TextGen" };
+            PortStatus = new ServerStatus[MonitoredPorts.Length];
             BackgroundImagePath = "";
         }
     }

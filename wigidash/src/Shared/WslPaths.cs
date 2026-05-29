@@ -125,8 +125,8 @@ namespace WigiLlm.Shared
         }
 
         /// <summary>
-        /// Convert an absolute WSL path (e.g. "/home/platano/foo") to its
-        /// Windows UNC equivalent ("\\wsl.localhost\Ubuntu\home\platano\foo").
+        /// Convert an absolute WSL path (e.g. "/home/you/foo") to its
+        /// Windows UNC equivalent ("\\wsl.localhost\Ubuntu\home\you\foo").
         /// Pass distro=null to use DefaultDistro.
         /// </summary>
         public static string ToWindowsPath(string wslAbsPath, string distro)
