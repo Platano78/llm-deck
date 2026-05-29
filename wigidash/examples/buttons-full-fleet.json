@@ -6,6 +6,11 @@
     "buttonSpacing": 8,
     "buttonPadding": 4
   },
+  "router": {
+    "host": "127.0.0.1",
+    "port": 8081
+  },
+  "serverPorts": [8081],
   "buttons": [
     {
       "id": "kill",

@@ -71,11 +71,21 @@ namespace LLMLauncherWidget
         public LayoutConfig Layout { get; set; }
         public List<ButtonConfig> Buttons { get; set; }
 
+        // Optional top-level router config. Defaults match a stock llama.cpp router
+        // on localhost:8081, so existing buttons.json files keep working unchanged.
+        public string RouterHost { get; set; }
+        public int RouterPort { get; set; }
+        // Local ports the KILL button scans to decide if any LLM server is still alive.
+        public int[] ServerPorts { get; set; }
+
         public WidgetConfig()
         {
             Version = 1;
             Layout = new LayoutConfig();
             Buttons = new List<ButtonConfig>();
+            RouterHost = "127.0.0.1";
+            RouterPort = 8081;
+            ServerPorts = new int[] { 8081, 8083, 8085 };
         }
 
         // Simple JSON parser without external dependencies
@@ -103,6 +113,31 @@ namespace LLMLauncherWidget
             {
                 string layoutJson = layoutMatch.Groups[1].Value;
                 config.Layout = ParseLayout(layoutJson);
+            }
+
+            // Parse optional top-level router config: "router": { "host": "...", "port": 8081 }
+            Match routerMatch = Regex.Match(json, @"""router""\s*:\s*\{([^}]+)\}", RegexOptions.Singleline);
+            if (routerMatch.Success)
+            {
+                string routerJson = routerMatch.Groups[1].Value;
+                Match hostMatch = Regex.Match(routerJson, @"""host""\s*:\s*""([^""]+)""");
+                if (hostMatch.Success)
+                    config.RouterHost = hostMatch.Groups[1].Value;
+                Match rPortMatch = Regex.Match(routerJson, @"""port""\s*:\s*(\d+)");
+                if (rPortMatch.Success)
+                    config.RouterPort = int.Parse(rPortMatch.Groups[1].Value);
+            }
+
+            // Parse optional "serverPorts": [8081, 8083, 8085]
+            Match serverPortsMatch = Regex.Match(json, @"""serverPorts""\s*:\s*\[([^\]]*)\]");
+            if (serverPortsMatch.Success)
+            {
+                MatchCollection portNums = Regex.Matches(serverPortsMatch.Groups[1].Value, @"\d+");
+                List<int> ports = new List<int>();
+                foreach (Match m in portNums)
+                    ports.Add(int.Parse(m.Value));
+                if (ports.Count > 0)
+                    config.ServerPorts = ports.ToArray();
             }
 
             // Parse buttons array
@@ -279,7 +314,7 @@ namespace LLMLauncherWidget
             {
                 Id = "kill",
                 DisplayName = "KILL ALL",
-                ScriptPath = "wsl --exec /home/YOUR_USER/wigi-llm/scripts/router-control.sh kill",
+                ScriptPath = "wsl --exec /home/YOUR_USER/wigi-llm/scripts/kill-all-llm.sh",
                 Port = -1,
                 ExpectedModel = "",
                 ServerType = "Kill",
@@ -290,7 +325,7 @@ namespace LLMLauncherWidget
             {
                 Id = "router",
                 DisplayName = "Router ON",
-                ScriptPath = "wsl --exec /home/YOUR_USER/wigi-llm/scripts/router-control.sh start",
+                ScriptPath = "wsl --exec /home/YOUR_USER/wigi-llm/scripts/start-router.sh start",
                 Port = 8081,
                 ExpectedModel = "",
                 ServerType = "LlamaCpp",

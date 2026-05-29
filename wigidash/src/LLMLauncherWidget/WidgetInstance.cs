@@ -37,15 +37,13 @@ namespace LLMLauncherWidget
         // Icon cache
         private Dictionary<string, Bitmap> _iconCache = new Dictionary<string, Bitmap>();
 
-        // Router status
-        // The router-status / kill-button-state heartbeat hits these. They're sensible
-        // llama.cpp router defaults; a future revision could pull them from buttons.json
-        // root config so users running on non-default ports don't have to recompile.
-        private const string ROUTER_API_HOST = "127.0.0.1";
-        private const int ROUTER_API_PORT = 8081;
-        // Ports the kill button polls to decide if any LLM server is still alive.
-        // Default covers llama.cpp router (8081) plus two common standalone server slots.
-        private static readonly int[] LLM_SERVER_PORTS = { 8081, 8083, 8085 };
+        // Router status. Defaults match a stock llama.cpp router on localhost:8081 and are
+        // overridden by the optional "router" / "serverPorts" keys in buttons.json, so users
+        // on non-default hosts/ports never have to recompile (see LoadConfig).
+        private string _routerHost = "127.0.0.1";
+        private int _routerPort = 8081;
+        // Local ports the kill button polls to decide if any LLM server is still alive.
+        private int[] _serverPorts = { 8081, 8083, 8085 };
 
         private string _activeModelName = "";
         private int _routerStatusCheckCounter = 149; // Start near threshold for immediate first check
@@ -114,6 +112,14 @@ namespace LLMLauncherWidget
             }
 
             _layout = _config.Layout;
+
+            // Apply optional router / serverPorts overrides from buttons.json.
+            if (!string.IsNullOrEmpty(_config.RouterHost))
+                _routerHost = _config.RouterHost;
+            if (_config.RouterPort > 0)
+                _routerPort = _config.RouterPort;
+            if (_config.ServerPorts != null && _config.ServerPorts.Length > 0)
+                _serverPorts = _config.ServerPorts;
         }
 
         private void InitializeButtonsFromConfig()
@@ -432,7 +438,7 @@ namespace LLMLauncherWidget
             // Note: Check all known LLM server ports
             if (!anyServerRunning)
             {
-                foreach (int port in LLM_SERVER_PORTS)
+                foreach (int port in _serverPorts)
                 {
                     bool portActive = IsPortInUse(port);
                     if (portActive)
@@ -881,7 +887,7 @@ namespace LLMLauncherWidget
                 // Use raw port check that bypasses debounce logic
                 bool anyServerRunning = false;
                 System.Text.StringBuilder portStates = new System.Text.StringBuilder();
-                foreach (int port in LLM_SERVER_PORTS)
+                foreach (int port in _serverPorts)
                 {
                     bool active = IsPortInUseRaw(port);
                     portStates.Append(port).Append("=").Append(active).Append(", ");
@@ -1037,11 +1043,11 @@ namespace LLMLauncherWidget
 
                         // Wait for ports to fully close and reset debounce counters
                         Thread.Sleep(500);
-                        foreach (int port in LLM_SERVER_PORTS)
+                        foreach (int port in _serverPorts)
                         {
                             _portFailureCount[port] = PORT_DEBOUNCE_COUNT;
                         }
-                        LogDetectionInfo("Post-kill: Reset port debounce counters for " + string.Join(", ", LLM_SERVER_PORTS));
+                        LogDetectionInfo("Post-kill: Reset port debounce counters for " + string.Join(", ", _serverPorts));
 
                         _buttonFlashState[buttonIndex] = 2; // Success
                         _buttonFlashCounter[buttonIndex] = 0;
@@ -1275,7 +1281,7 @@ namespace LLMLauncherWidget
             {
                 // Use /models endpoint (OpenAI-compatible format)
                 HttpWebRequest request = (HttpWebRequest)WebRequest.Create(
-                    "http://" + ROUTER_API_HOST + ":" + ROUTER_API_PORT + "/models");
+                    "http://" + _routerHost + ":" + _routerPort + "/models");
                 request.Method = "GET";
                 request.Timeout = 1000; // 1 second timeout
 
@@ -1304,7 +1310,7 @@ namespace LLMLauncherWidget
                             // Fetch tokens/sec from Prometheus metrics endpoint
                             try
                             {
-                                string metricsUrl = "http://" + ROUTER_API_HOST + ":" + ROUTER_API_PORT + "/metrics";
+                                string metricsUrl = "http://" + _routerHost + ":" + _routerPort + "/metrics";
                                 if (!string.IsNullOrEmpty(_activeModelName))
                                 {
                                     metricsUrl = metricsUrl + "?model=" + System.Net.WebUtility.UrlEncode(_activeModelName);
