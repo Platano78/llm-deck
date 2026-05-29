@@ -19,3 +19,7 @@ Thumbs.db
 
 # Internal session prompts (personal paths, not for share)
 docs/next-session-prompt.md
+
+# Per-user launcher config — never commit a real one (it holds your paths/IPs).
+# The sanitized templates in wigidash/examples/buttons-*.json are tracked.
+buttons.json
