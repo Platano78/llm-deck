@@ -26,3 +26,6 @@ docs/showcase-posts.md
 # Per-user launcher config — never commit a real one (it holds your paths/IPs).
 # The sanitized templates in wigidash/examples/buttons-*.json are tracked.
 buttons.json
+
+# Foreign script from another project that lives here on disk (Voice Agent button target)
+scripts/voice-agent-toggle.sh
