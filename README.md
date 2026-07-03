@@ -276,33 +276,33 @@ A few of them running on the panel:
 
 A growing collection of C# widgets sharing common helpers (`GpuInfo.cs`, `WslPaths.cs`). All target .NET Framework 4.7.2 and reference `WigiDashWidgetFramework.dll`. Most also pin `LangVersion 5` (intentional — the WigiDash framework was historically wired against the C# 5 surface, and the launcher + newer widgets stick to that for parity; a few older imported widgets use C# 6+ syntax and will be normalized over time).
 
-Every widget below is **experimental** (only the LLM Launcher above is a daily-driver). Each row lists the widget's on-panel display name and its source folder under `wigidash/src/`.
+Every widget below is **experimental** (only the LLM Launcher above is a daily-driver). Each row lists the widget's on-panel display name, its source folder under `wigidash/src/`, and its status: **maintained** widgets see active use and get fixes/features; **frozen** widgets still build (CI keeps them compiling) and remain useful as reference implementations, but get no feature effort — several were superseded by the launcher itself.
 
 **LLM server management:**
 
-| Widget | Folder | Purpose |
-|--------|--------|---------|
-| **LLM Control Center** | `LLMControlCenterWidget/` | Full model dashboard: load/unload/switch buttons, VRAM bar, model dropdown, tokens/sec, port health |
-| **LLM Brain Monitor** | `LLMBrainMonitorWidget/` | Full-screen 4×2 visual: animated waveform, VRAM gauge, KV cache, context window, tokens/sec, loading animations |
-| **LLM Router Status** | `LLMRouterStatusWidget/` | Compact router health: VRAM bar with green/yellow/red thresholds, switch timing, pending requests, remote GPU support. Router URL is editable in the widget's settings panel |
-| **LLM Model Selector** | `LLMModelSelectorWidget/` | Minimal model picker: list with loaded indicators, VRAM display, tap-to-switch. Router URL is editable in the widget's settings panel |
-| **LLM Monitor** | `LLMStatusWidget/` | LLM server health monitor — polls `/health` and `/v1/models` on llama.cpp / vLLM / Ollama-style endpoints. Different from Stats (which is tokens/sec) |
-| **LLM Stats** | `LLMStatsWidget/` | Live tokens/sec readout for the loaded model — small, glanceable |
+| Widget | Folder | Status | Purpose |
+|--------|--------|--------|---------|
+| **LLM Brain Monitor** | `LLMBrainMonitorWidget/` | maintained | Full-screen 4×2 visual: animated waveform, VRAM gauge, KV cache, context window, tokens/sec, loading animations |
+| **LLM Control Center** | `LLMControlCenterWidget/` | frozen | Full model dashboard: load/unload/switch buttons, VRAM bar, model dropdown, tokens/sec, port health. Superseded by the launcher |
+| **LLM Router Status** | `LLMRouterStatusWidget/` | frozen | Compact router health: VRAM bar with green/yellow/red thresholds, switch timing, pending requests, remote GPU support. Router URL is editable in the widget's settings panel |
+| **LLM Model Selector** | `LLMModelSelectorWidget/` | frozen | Minimal model picker: list with loaded indicators, VRAM display, tap-to-switch. Superseded by the launcher's radio-group buttons |
+| **LLM Monitor** | `LLMStatusWidget/` | frozen | LLM server health monitor — polls `/health` and `/v1/models` on llama.cpp / vLLM / Ollama-style endpoints. Different from Stats (which is tokens/sec) |
+| **LLM Stats** | `LLMStatsWidget/` | frozen | Live tokens/sec readout for the loaded model — small, glanceable |
 
 **MCP & Claude Code integration:**
 
-| Widget | Folder | Purpose |
-|--------|--------|---------|
-| **MCP Pulse** | `MCPPulseWidget/` | Live MCP server topology + tool-call activity visualization. Polls the MCP gateway `/health` for server-state nodes, tails `mcp.log` for activity beams. Three render modes via double-tap: full / topology-only / activity-only |
-| **Context Monitor** | `ContextMonitorWidget/` | Claude Code context watcher across all live sessions. Reads per-session statusline files from `/dev/shm/claude_statusline_*.json` for context %, filters sessions inactive for >10 min, sorts by most-recent activity. Top-right shows your Anthropic 5h/7d subscription quota (`/dev/shm/claude_usage_cache.json`) with reset countdown — same data `ccstatusline` reads. Animated procedural pixel mascot whose mood tracks the top session's tier (calm / busy / alarm). Three animation intensities via `CC_ANIMATION_INTENSITY` env var. **Needs `Newtonsoft.Json.dll`.** |
-| **Integration Health** | `IntegrationHealthWidget/` | Service health for a stack of HTTP/WSL services with start/stop/restart actions. Configurable PowerShell trigger script |
-| **Control Panel** | `ControlPanelWidget/` | Quick-action button grid for git / build / test / deploy commands. Configurable shell-out per button. **Needs `Newtonsoft.Json.dll`.** |
+| Widget | Folder | Status | Purpose |
+|--------|--------|--------|---------|
+| **MCP Pulse** | `MCPPulseWidget/` | maintained | Live MCP server topology + tool-call activity visualization. Polls the MCP gateway `/health` for server-state nodes, tails `mcp.log` for activity beams. Three render modes via double-tap: full / topology-only / activity-only |
+| **Context Monitor** | `ContextMonitorWidget/` | maintained | Claude Code context watcher across all live sessions. Reads per-session statusline files from `/dev/shm/claude_statusline_*.json` for context %, filters sessions inactive for >10 min, sorts by most-recent activity. Top-right shows your Anthropic 5h/7d subscription quota (`/dev/shm/claude_usage_cache.json`) with reset countdown — same data `ccstatusline` reads. Animated procedural pixel mascot whose mood tracks the top session's tier (calm / busy / alarm). Three animation intensities via `CC_ANIMATION_INTENSITY` env var. **Needs `Newtonsoft.Json.dll`.** |
+| **Integration Health** | `IntegrationHealthWidget/` | maintained | Service health for a stack of HTTP/WSL services with start/stop/restart actions. Configurable PowerShell trigger script |
+| **Control Panel** | `ControlPanelWidget/` | frozen | Quick-action button grid for git / build / test / deploy commands. Button actions not yet wired up — closest to a scaffold. Configurable shell-out per button. **Needs `Newtonsoft.Json.dll`.** |
 
 **Other:**
 
-| Widget | Folder | Purpose |
-|--------|--------|---------|
-| **Clipboard Agent** | `ClipboardAgentWidget/` | Hardware clipboard → LLM pipeline. Detects content type (code/JSON/URL/text), runs Summarize/Refactor/Explain/Fix-Bug actions on any OpenAI-compatible endpoint, writes result back to clipboard. Auto-discovers llama.cpp (8081), LM Studio (1234), vLLM (8000), Ollama (11434), Text Generation WebUI (5000) |
+| Widget | Folder | Status | Purpose |
+|--------|--------|--------|---------|
+| **Clipboard Agent** | `ClipboardAgentWidget/` | frozen | Hardware clipboard → LLM pipeline. Detects content type (code/JSON/URL/text), runs Summarize/Refactor/Explain/Fix-Bug actions on any OpenAI-compatible endpoint, writes result back to clipboard. Auto-discovers llama.cpp (8081), LM Studio (1234), vLLM (8000), Ollama (11434), Text Generation WebUI (5000) |
 
 **Shared helpers — `wigidash/src/Shared/`:**
 

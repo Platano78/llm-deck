@@ -34,6 +34,6 @@ When pausing or finishing, capture below so the next session can resume cold:
 - **Build note:** DLL-next-to-csproj holds for all (ClipboardAgent HintPath fixed to
   conform); icons all paired (CI now enforces).
 - **Next step:** DONE 2026-07-03: smoke test passed (5/5), pushed, v2.2.0 tagged+released,
-  first CI run green. Remaining: decide widget tiers (maintained/frozen, Phase 4 of the
-  plan); decide whether to track scripts/voice-agent-toggle.sh (currently untracked but
-  live config — the panel's Voice Agent button calls it).
+  first CI run green. ALL plan items closed 2026-07-03: tiers marked in README (maintained: BrainMonitor,
+  MCPPulse, ContextMonitor, IntegrationHealth; frozen: the other 7);
+  voice-agent-toggle.sh gitignored (foreign script from another project).

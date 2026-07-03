@@ -142,7 +142,7 @@ panel — button click, radio-group switch, kill button, settings open — behav
       3. icon-pairing check (every `icon_*_active.png` has `icon_*_off.png` and vice versa);
       4. `python -m py_compile scripts/gpu-vram-server.py`.
       ~40 lines of workflow; keeps the public repo's stated rules machine-enforced.
-- [ ] **Decide the widget tiers explicitly.** 12 widgets, one daily-driver. The README already
+- [x] **Decide the widget tiers explicitly.** 12 widgets, one daily-driver. The README already
       separates stable vs experimental — go one step further and mark each experimental widget
       as `maintained` / `frozen` in the README table, so contributors and future sessions know
       where effort goes. Candidates to freeze: LLMBrainMonitor, LLMControlCenter,
