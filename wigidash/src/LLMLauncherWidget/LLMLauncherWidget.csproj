@@ -59,8 +59,8 @@
     <Compile Include="WidgetInstanceBase.cs" />
     <Compile Include="LauncherButton.cs" />
     <Compile Include="ButtonConfig.cs" />
+    <Compile Include="JsonConfig.cs" />
     <Compile Include="ServerInfo.cs" />
-    <Compile Include="ProcessLauncher.cs" />
     <Compile Include="SettingsUserControl.xaml.cs">
       <DependentUpon>SettingsUserControl.xaml</DependentUpon>
     </Compile>

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
 
 namespace LLMLauncherWidget
 {
@@ -88,160 +87,141 @@ namespace LLMLauncherWidget
             ServerPorts = new int[] { 8081, 8083, 8085 };
         }
 
-        // Simple JSON parser without external dependencies
         public static WidgetConfig LoadFromFile(string filePath)
         {
             if (!File.Exists(filePath))
                 return null;
 
             string json = File.ReadAllText(filePath);
-            return ParseJson(json);
+            try
+            {
+                return ParseJson(json);
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
         }
 
         private static WidgetConfig ParseJson(string json)
         {
+            Dictionary<string, object> root = JsonConfig.Parse(json) as Dictionary<string, object>;
+            if (root == null)
+                throw new FormatException("Root JSON value must be an object");
+
             WidgetConfig config = new WidgetConfig();
 
-            // Parse version
-            Match versionMatch = Regex.Match(json, @"""version""\s*:\s*(\d+)");
-            if (versionMatch.Success)
-                config.Version = int.Parse(versionMatch.Groups[1].Value);
+            config.Version = GetInt(root, "version", config.Version);
 
-            // Parse layout
-            Match layoutMatch = Regex.Match(json, @"""layout""\s*:\s*\{([^}]+)\}", RegexOptions.Singleline);
-            if (layoutMatch.Success)
+            object layoutObj;
+            if (root.TryGetValue("layout", out layoutObj))
             {
-                string layoutJson = layoutMatch.Groups[1].Value;
-                config.Layout = ParseLayout(layoutJson);
+                Dictionary<string, object> layoutDict = layoutObj as Dictionary<string, object>;
+                if (layoutDict != null)
+                    config.Layout = ParseLayout(layoutDict);
             }
 
             // Parse optional top-level router config: "router": { "host": "...", "port": 8081 }
-            Match routerMatch = Regex.Match(json, @"""router""\s*:\s*\{([^}]+)\}", RegexOptions.Singleline);
-            if (routerMatch.Success)
+            object routerObj;
+            if (root.TryGetValue("router", out routerObj))
             {
-                string routerJson = routerMatch.Groups[1].Value;
-                Match hostMatch = Regex.Match(routerJson, @"""host""\s*:\s*""([^""]+)""");
-                if (hostMatch.Success)
-                    config.RouterHost = hostMatch.Groups[1].Value;
-                Match rPortMatch = Regex.Match(routerJson, @"""port""\s*:\s*(\d+)");
-                if (rPortMatch.Success)
-                    config.RouterPort = int.Parse(rPortMatch.Groups[1].Value);
+                Dictionary<string, object> routerDict = routerObj as Dictionary<string, object>;
+                if (routerDict != null)
+                {
+                    config.RouterHost = GetString(routerDict, "host", config.RouterHost);
+                    config.RouterPort = GetInt(routerDict, "port", config.RouterPort);
+                }
             }
 
             // Parse optional "serverPorts": [8081, 8083, 8085]
-            Match serverPortsMatch = Regex.Match(json, @"""serverPorts""\s*:\s*\[([^\]]*)\]");
-            if (serverPortsMatch.Success)
+            object serverPortsObj;
+            if (root.TryGetValue("serverPorts", out serverPortsObj))
             {
-                MatchCollection portNums = Regex.Matches(serverPortsMatch.Groups[1].Value, @"\d+");
-                List<int> ports = new List<int>();
-                foreach (Match m in portNums)
-                    ports.Add(int.Parse(m.Value));
-                if (ports.Count > 0)
-                    config.ServerPorts = ports.ToArray();
+                List<object> portsList = serverPortsObj as List<object>;
+                if (portsList != null && portsList.Count > 0)
+                {
+                    List<int> ports = new List<int>();
+                    for (int i = 0; i < portsList.Count; i++)
+                    {
+                        if (portsList[i] is double)
+                            ports.Add((int)(double)portsList[i]);
+                    }
+                    if (ports.Count > 0)
+                        config.ServerPorts = ports.ToArray();
+                }
             }
 
             // Parse buttons array
-            Match buttonsMatch = Regex.Match(json, @"""buttons""\s*:\s*\[([^\]]+)\]", RegexOptions.Singleline);
-            if (buttonsMatch.Success)
+            object buttonsObj;
+            if (root.TryGetValue("buttons", out buttonsObj))
             {
-                string buttonsJson = buttonsMatch.Groups[1].Value;
-                config.Buttons = ParseButtons(buttonsJson);
+                List<object> buttonsList = buttonsObj as List<object>;
+                if (buttonsList != null)
+                    config.Buttons = ParseButtons(buttonsList);
             }
 
             return config;
         }
 
-        private static LayoutConfig ParseLayout(string json)
+        private static LayoutConfig ParseLayout(Dictionary<string, object> obj)
         {
             LayoutConfig layout = new LayoutConfig();
-
-            Match typeMatch = Regex.Match(json, @"""type""\s*:\s*""([^""]+)""");
-            if (typeMatch.Success)
-                layout.Type = typeMatch.Groups[1].Value;
-
-            Match colMatch = Regex.Match(json, @"""maxColumns""\s*:\s*(\d+)");
-            if (colMatch.Success)
-                layout.MaxColumns = int.Parse(colMatch.Groups[1].Value);
-
-            Match spacingMatch = Regex.Match(json, @"""buttonSpacing""\s*:\s*(\d+)");
-            if (spacingMatch.Success)
-                layout.ButtonSpacing = int.Parse(spacingMatch.Groups[1].Value);
-
-            Match paddingMatch = Regex.Match(json, @"""buttonPadding""\s*:\s*(\d+)");
-            if (paddingMatch.Success)
-                layout.ButtonPadding = int.Parse(paddingMatch.Groups[1].Value);
-
+            layout.Type = GetString(obj, "type", layout.Type);
+            layout.MaxColumns = GetInt(obj, "maxColumns", layout.MaxColumns);
+            layout.ButtonSpacing = GetInt(obj, "buttonSpacing", layout.ButtonSpacing);
+            layout.ButtonPadding = GetInt(obj, "buttonPadding", layout.ButtonPadding);
             return layout;
         }
 
-        private static List<ButtonConfig> ParseButtons(string json)
+        private static string GetString(Dictionary<string, object> obj, string key, string defaultValue)
+        {
+            object value;
+            if (obj.TryGetValue(key, out value) && value is string)
+                return (string)value;
+            return defaultValue;
+        }
+
+        private static int GetInt(Dictionary<string, object> obj, string key, int defaultValue)
+        {
+            object value;
+            if (obj.TryGetValue(key, out value) && value is double)
+                return (int)(double)value;
+            return defaultValue;
+        }
+
+        private static List<ButtonConfig> ParseButtons(List<object> list)
         {
             List<ButtonConfig> buttons = new List<ButtonConfig>();
 
-            // Match each button object
-            MatchCollection buttonMatches = Regex.Matches(json, @"\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}", RegexOptions.Singleline);
-
-            foreach (Match buttonMatch in buttonMatches)
+            for (int i = 0; i < list.Count; i++)
             {
-                string buttonJson = buttonMatch.Groups[1].Value;
+                Dictionary<string, object> buttonDict = list[i] as Dictionary<string, object>;
+                if (buttonDict == null)
+                    continue;
+
                 ButtonConfig btn = new ButtonConfig();
 
-                Match idMatch = Regex.Match(buttonJson, @"""id""\s*:\s*""([^""]+)""");
-                if (idMatch.Success)
-                    btn.Id = idMatch.Groups[1].Value;
+                btn.Id = GetString(buttonDict, "id", btn.Id);
+                btn.DisplayName = GetString(buttonDict, "displayName", btn.DisplayName);
+                btn.ScriptPath = GetString(buttonDict, "scriptPath", btn.ScriptPath);
+                btn.Port = GetInt(buttonDict, "port", btn.Port);
+                btn.ExpectedModel = GetString(buttonDict, "expectedModel", btn.ExpectedModel);
+                btn.ServerType = GetString(buttonDict, "serverType", btn.ServerType);
+                btn.AlternateScriptPath = GetString(buttonDict, "alternateScriptPath", btn.AlternateScriptPath);
+                btn.AlternateDisplaySuffix = GetString(buttonDict, "alternateDisplaySuffix", btn.AlternateDisplaySuffix);
+                btn.StopScriptPath = GetString(buttonDict, "stopScriptPath", btn.StopScriptPath);
+                btn.RadioGroup = GetInt(buttonDict, "radioGroup", btn.RadioGroup);
+                btn.PollHost = GetString(buttonDict, "pollHost", btn.PollHost);
 
-                Match nameMatch = Regex.Match(buttonJson, @"""displayName""\s*:\s*""([^""]+)""");
-                if (nameMatch.Success)
-                    btn.DisplayName = nameMatch.Groups[1].Value;
-
-                Match scriptMatch = Regex.Match(buttonJson, @"""scriptPath""\s*:\s*""([^""]+)""");
-                if (scriptMatch.Success)
-                    btn.ScriptPath = scriptMatch.Groups[1].Value;
-
-                Match portMatch = Regex.Match(buttonJson, @"""port""\s*:\s*(-?\d+)");
-                if (portMatch.Success)
-                    btn.Port = int.Parse(portMatch.Groups[1].Value);
-
-                Match modelMatch = Regex.Match(buttonJson, @"""expectedModel""\s*:\s*""([^""]*)""");
-                if (modelMatch.Success)
-                    btn.ExpectedModel = modelMatch.Groups[1].Value;
-
-                Match serverMatch = Regex.Match(buttonJson, @"""serverType""\s*:\s*""([^""]+)""");
-                if (serverMatch.Success)
-                    btn.ServerType = serverMatch.Groups[1].Value;
-
-                Match altScriptMatch = Regex.Match(buttonJson, @"""alternateScriptPath""\s*:\s*""([^""]*)""");
-                if (altScriptMatch.Success)
-                    btn.AlternateScriptPath = altScriptMatch.Groups[1].Value;
-
-                Match altSuffixMatch = Regex.Match(buttonJson, @"""alternateDisplaySuffix""\s*:\s*""([^""]*)""");
-                if (altSuffixMatch.Success)
-                    btn.AlternateDisplaySuffix = altSuffixMatch.Groups[1].Value;
-
-                Match stopScriptMatch = Regex.Match(buttonJson, @"""stopScriptPath""\s*:\s*""([^""]*)""");
-                if (stopScriptMatch.Success)
-                    btn.StopScriptPath = stopScriptMatch.Groups[1].Value;
-
-                Match radioGroupMatch = Regex.Match(buttonJson, @"""radioGroup""\s*:\s*(\d+)");
-                if (radioGroupMatch.Success)
-                    btn.RadioGroup = int.Parse(radioGroupMatch.Groups[1].Value);
-
-                Match pollHostMatch = Regex.Match(buttonJson, @"""pollHost""\s*:\s*""([^""]+)""");
-                if (pollHostMatch.Success)
-                    btn.PollHost = pollHostMatch.Groups[1].Value;
-
-                // Parse icons
-                Match iconsMatch = Regex.Match(buttonJson, @"""icons""\s*:\s*\{([^}]+)\}");
-                if (iconsMatch.Success)
+                object iconsObj;
+                if (buttonDict.TryGetValue("icons", out iconsObj))
                 {
-                    string iconsJson = iconsMatch.Groups[1].Value;
-                    Match activeMatch = Regex.Match(iconsJson, @"""active""\s*:\s*""([^""]+)""");
-                    if (activeMatch.Success)
-                        btn.Icons.Active = activeMatch.Groups[1].Value;
-
-                    Match inactiveMatch = Regex.Match(iconsJson, @"""inactive""\s*:\s*""([^""]+)""");
-                    if (inactiveMatch.Success)
-                        btn.Icons.Inactive = inactiveMatch.Groups[1].Value;
+                    Dictionary<string, object> iconsDict = iconsObj as Dictionary<string, object>;
+                    if (iconsDict != null)
+                    {
+                        btn.Icons.Active = GetString(iconsDict, "active", btn.Icons.Active);
+                        btn.Icons.Inactive = GetString(iconsDict, "inactive", btn.Icons.Inactive);
+                    }
                 }
 
                 if (!string.IsNullOrEmpty(btn.Id))
@@ -259,35 +239,51 @@ namespace LLMLauncherWidget
                 writer.WriteLine("{");
                 writer.WriteLine("  \"version\": " + Version + ",");
                 writer.WriteLine("  \"layout\": {");
-                writer.WriteLine("    \"type\": \"" + Layout.Type + "\",");
+                writer.WriteLine("    \"type\": \"" + JsonConfig.EscapeString(Layout.Type) + "\",");
                 writer.WriteLine("    \"maxColumns\": " + Layout.MaxColumns + ",");
                 writer.WriteLine("    \"buttonSpacing\": " + Layout.ButtonSpacing + ",");
                 writer.WriteLine("    \"buttonPadding\": " + Layout.ButtonPadding);
                 writer.WriteLine("  },");
+                writer.WriteLine("  \"router\": {");
+                writer.WriteLine("    \"host\": \"" + JsonConfig.EscapeString(RouterHost) + "\",");
+                writer.WriteLine("    \"port\": " + RouterPort);
+                writer.WriteLine("  },");
+                string[] portStrings = new string[ServerPorts.Length];
+                for (int p = 0; p < ServerPorts.Length; p++)
+                    portStrings[p] = ServerPorts[p].ToString();
+                writer.WriteLine("  \"serverPorts\": [" + string.Join(", ", portStrings) + "],");
                 writer.WriteLine("  \"buttons\": [");
 
                 for (int i = 0; i < Buttons.Count; i++)
                 {
                     var btn = Buttons[i];
                     writer.WriteLine("    {");
-                    writer.WriteLine("      \"id\": \"" + btn.Id + "\",");
-                    writer.WriteLine("      \"displayName\": \"" + btn.DisplayName + "\",");
-                    writer.WriteLine("      \"scriptPath\": \"" + btn.ScriptPath + "\",");
+                    writer.WriteLine("      \"id\": \"" + JsonConfig.EscapeString(btn.Id) + "\",");
+                    writer.WriteLine("      \"displayName\": \"" + JsonConfig.EscapeString(btn.DisplayName) + "\",");
+                    writer.WriteLine("      \"scriptPath\": \"" + JsonConfig.EscapeString(btn.ScriptPath) + "\",");
                     writer.WriteLine("      \"port\": " + btn.Port + ",");
-                    writer.WriteLine("      \"expectedModel\": \"" + btn.ExpectedModel + "\",");
-                    writer.WriteLine("      \"serverType\": \"" + btn.ServerType + "\",");
+                    writer.WriteLine("      \"expectedModel\": \"" + JsonConfig.EscapeString(btn.ExpectedModel) + "\",");
+                    writer.WriteLine("      \"serverType\": \"" + JsonConfig.EscapeString(btn.ServerType) + "\",");
+                    if (btn.RadioGroup > 0)
+                    {
+                        writer.WriteLine("      \"radioGroup\": " + btn.RadioGroup + ",");
+                    }
+                    if (!string.IsNullOrEmpty(btn.PollHost) && btn.PollHost != "127.0.0.1")
+                    {
+                        writer.WriteLine("      \"pollHost\": \"" + JsonConfig.EscapeString(btn.PollHost) + "\",");
+                    }
                     if (!string.IsNullOrEmpty(btn.AlternateScriptPath))
                     {
-                        writer.WriteLine("      \"alternateScriptPath\": \"" + btn.AlternateScriptPath + "\",");
-                        writer.WriteLine("      \"alternateDisplaySuffix\": \"" + btn.AlternateDisplaySuffix + "\",");
+                        writer.WriteLine("      \"alternateScriptPath\": \"" + JsonConfig.EscapeString(btn.AlternateScriptPath) + "\",");
+                        writer.WriteLine("      \"alternateDisplaySuffix\": \"" + JsonConfig.EscapeString(btn.AlternateDisplaySuffix) + "\",");
                     }
                     if (!string.IsNullOrEmpty(btn.StopScriptPath))
                     {
-                        writer.WriteLine("      \"stopScriptPath\": \"" + btn.StopScriptPath + "\",");
+                        writer.WriteLine("      \"stopScriptPath\": \"" + JsonConfig.EscapeString(btn.StopScriptPath) + "\",");
                     }
                     writer.WriteLine("      \"icons\": {");
-                    writer.WriteLine("        \"active\": \"" + btn.Icons.Active + "\",");
-                    writer.WriteLine("        \"inactive\": \"" + btn.Icons.Inactive + "\"");
+                    writer.WriteLine("        \"active\": \"" + JsonConfig.EscapeString(btn.Icons.Active) + "\",");
+                    writer.WriteLine("        \"inactive\": \"" + JsonConfig.EscapeString(btn.Icons.Inactive) + "\"");
                     writer.WriteLine("      }");
                     writer.Write("    }");
                     if (i < Buttons.Count - 1)

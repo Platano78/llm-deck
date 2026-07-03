@@ -45,12 +45,20 @@ namespace LLMLauncherWidget
         // Local ports the kill button polls to decide if any LLM server is still alive.
         private int[] _serverPorts = { 8081, 8083, 8085 };
 
+        // Effective router host/port (after buttons.json overrides), exposed so
+        // SettingsUserControl can poll the configured router instead of a hardcoded one.
+        internal string RouterHost { get { return _routerHost; } }
+        internal int RouterPort { get { return _routerPort; } }
+
         private string _activeModelName = "";
         private int _routerStatusCheckCounter = 149; // Start near threshold for immediate first check
         private const int ROUTER_STATUS_CHECK_INTERVAL = 150; // Check every ~5 seconds
 
         // Radio group tracking - stores active button ID per radio group
         private Dictionary<int, string> _activeRadioGroupButton = new Dictionary<int, string>();
+        // Guards _activeRadioGroupButton and _portFailureCount, both touched from the
+        // ~30 FPS update thread and background button-exec threads.
+        private readonly object _stateLock = new object();
 
         // Tokens/sec readout for the currently loaded model (updated via /metrics).
         // Not marked volatile — C# disallows `volatile double`. CLR aligns 8-byte
@@ -250,7 +258,10 @@ namespace LLMLauncherWidget
                     {
                         if (!string.IsNullOrEmpty(activeBtn))
                         {
-                            _activeRadioGroupButton[group] = activeBtn;
+                            lock (_stateLock)
+                            {
+                                _activeRadioGroupButton[group] = activeBtn;
+                            }
                             LogDetectionInfo("Loaded radio group " + group + " active: " + activeBtn);
                         }
                     }
@@ -270,9 +281,12 @@ namespace LLMLauncherWidget
                 }
 
                 // Save radio group active buttons
-                foreach (var kvp in _activeRadioGroupButton)
+                lock (_stateLock)
                 {
-                    WidgetObject.WidgetManager.StoreSetting(this, "RadioGroup_" + kvp.Key, kvp.Value);
+                    foreach (var kvp in _activeRadioGroupButton)
+                    {
+                        WidgetObject.WidgetManager.StoreSetting(this, "RadioGroup_" + kvp.Key, kvp.Value);
+                    }
                 }
 
                 LogDetectionInfo("Settings saved.");
@@ -567,14 +581,17 @@ namespace LLMLauncherWidget
                 }
 
                 // Check if this button is the active one in its radio group
-                if (_activeRadioGroupButton.ContainsKey(btn.RadioGroup))
+                lock (_stateLock)
                 {
-                    return _activeRadioGroupButton[btn.RadioGroup] == btnId;
-                }
-                else
-                {
-                    // No active button in this group yet - none should light up
-                    return false;
+                    if (_activeRadioGroupButton.ContainsKey(btn.RadioGroup))
+                    {
+                        return _activeRadioGroupButton[btn.RadioGroup] == btnId;
+                    }
+                    else
+                    {
+                        // No active button in this group yet - none should light up
+                        return false;
+                    }
                 }
             }
 
@@ -640,25 +657,31 @@ namespace LLMLauncherWidget
             // Debounce logic: require consecutive failures before reporting port closed
             if (isConnected)
             {
-                _portFailureCount[port] = 0;
+                lock (_stateLock)
+                {
+                    _portFailureCount[port] = 0;
+                }
                 return true;
             }
             else
             {
-                if (!_portFailureCount.ContainsKey(port))
-                    _portFailureCount[port] = 0;
-
-                _portFailureCount[port]++;
-
-                // Only report closed after consecutive failures (prevents false negatives during TCP teardown)
-                if (_portFailureCount[port] >= PORT_DEBOUNCE_COUNT)
+                lock (_stateLock)
                 {
-                    return false;
-                }
-                else
-                {
-                    // Still in debounce period, report as still open
-                    return true;
+                    if (!_portFailureCount.ContainsKey(port))
+                        _portFailureCount[port] = 0;
+
+                    _portFailureCount[port]++;
+
+                    // Only report closed after consecutive failures (prevents false negatives during TCP teardown)
+                    if (_portFailureCount[port] >= PORT_DEBOUNCE_COUNT)
+                    {
+                        return false;
+                    }
+                    else
+                    {
+                        // Still in debounce period, report as still open
+                        return true;
+                    }
                 }
             }
         }
@@ -1037,15 +1060,20 @@ namespace LLMLauncherWidget
                         psi.CreateNoWindow = true;
                         psi.WindowStyle = ProcessWindowStyle.Hidden;
 
-                        Process p = Process.Start(psi);
-                        p.WaitForExit(5000);  // 5 second timeout
+                        using (Process p = Process.Start(psi))
+                        {
+                            p.WaitForExit(5000);  // 5 second timeout
+                        }
                         LogDetectionInfo("Kill command completed");
 
                         // Wait for ports to fully close and reset debounce counters
                         Thread.Sleep(500);
-                        foreach (int port in _serverPorts)
+                        lock (_stateLock)
                         {
-                            _portFailureCount[port] = PORT_DEBOUNCE_COUNT;
+                            foreach (int port in _serverPorts)
+                            {
+                                _portFailureCount[port] = PORT_DEBOUNCE_COUNT;
+                            }
                         }
                         LogDetectionInfo("Post-kill: Reset port debounce counters for " + string.Join(", ", _serverPorts));
 
@@ -1084,8 +1112,10 @@ namespace LLMLauncherWidget
                             stopPsi.WorkingDirectory = _resourcePath;
                             stopPsi.UseShellExecute = false;
                             stopPsi.CreateNoWindow = true;
-                            Process stopProcess = Process.Start(stopPsi);
-                            stopProcess.WaitForExit(10000); // 10 second timeout for stop
+                            using (Process stopProcess = Process.Start(stopPsi))
+                            {
+                                stopProcess.WaitForExit(10000); // 10 second timeout for stop
+                            }
 
                             // Wait for port to close
                             int stopWaitCount = 0;
@@ -1159,7 +1189,11 @@ namespace LLMLauncherWidget
                         psi.WorkingDirectory = _resourcePath;
                         psi.UseShellExecute = false;
                         psi.CreateNoWindow = true;
-                        Process p = Process.Start(psi);
+                        using (Process p = Process.Start(psi))
+                        {
+                            // Fire-and-forget: disposing the Process handle here does not
+                            // kill the launched process; readiness is polled via ports below.
+                        }
 
                         // Wait for server to start (max 180 seconds - slow D: drive can take 120s+)
                         if (btn.AssociatedPort > 0)
@@ -1208,7 +1242,10 @@ namespace LLMLauncherWidget
                                 // Update radio group active button on success
                                 if (btn.RadioGroup > 0)
                                 {
-                                    _activeRadioGroupButton[btn.RadioGroup] = cfg.Id;
+                                    lock (_stateLock)
+                                    {
+                                        _activeRadioGroupButton[btn.RadioGroup] = cfg.Id;
+                                    }
                                     LogDetectionInfo("Radio group " + btn.RadioGroup + " active button: " + cfg.Id);
                                     SaveSettings(); // Persist radio group state
                                 }
@@ -1225,7 +1262,10 @@ namespace LLMLauncherWidget
                             // Update radio group active button on success (no port check case)
                             if (btn.RadioGroup > 0)
                             {
-                                _activeRadioGroupButton[btn.RadioGroup] = cfg.Id;
+                                lock (_stateLock)
+                                {
+                                    _activeRadioGroupButton[btn.RadioGroup] = cfg.Id;
+                                }
                                 LogDetectionInfo("Radio group " + btn.RadioGroup + " active button: " + cfg.Id);
                                 SaveSettings(); // Persist radio group state
                             }
@@ -1258,12 +1298,14 @@ namespace LLMLauncherWidget
                 psi.RedirectStandardOutput = true;
                 psi.CreateNoWindow = true;
 
-                Process p = Process.Start(psi);
-                string output = p.StandardOutput.ReadToEnd().Trim();
-                p.WaitForExit(1000);
+                using (Process p = Process.Start(psi))
+                {
+                    string output = p.StandardOutput.ReadToEnd().Trim();
+                    p.WaitForExit(1000);
 
-                LogDetectionInfo("Orchestrator mode: " + output);
-                return output.ToLower();
+                    LogDetectionInfo("Orchestrator mode: " + output);
+                    return output.ToLower();
+                }
             }
             catch (Exception ex)
             {
@@ -1453,12 +1495,16 @@ namespace LLMLauncherWidget
                 if (matches)
                 {
                     string btnId = _config.Buttons[i].Id;
-                    if (!_activeRadioGroupButton.ContainsKey(btn.RadioGroup) ||
-                        _activeRadioGroupButton[btn.RadioGroup] != btnId)
+                    bool changed;
+                    lock (_stateLock)
                     {
-                        _activeRadioGroupButton[btn.RadioGroup] = btnId;
-                        LogDetectionInfo("Radio group " + btn.RadioGroup + " auto-synced to " + btnId + " (model: " + modelName + ")");
+                        changed = !_activeRadioGroupButton.ContainsKey(btn.RadioGroup) ||
+                            _activeRadioGroupButton[btn.RadioGroup] != btnId;
+                        if (changed)
+                            _activeRadioGroupButton[btn.RadioGroup] = btnId;
                     }
+                    if (changed)
+                        LogDetectionInfo("Radio group " + btn.RadioGroup + " auto-synced to " + btnId + " (model: " + modelName + ")");
                     return;
                 }
             }
