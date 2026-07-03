@@ -80,9 +80,11 @@ namespace ClaudeCodeWidgets.ContextMonitor
         private static readonly string StatusLineDir = WslPaths.ToWindowsPath("/dev/shm");
         private const string StatusLinePattern = "claude_statusline*.json";
         private string _logFile = @"C:\temp\widget_debug.txt";
+        private static readonly bool DebugEnabled = Environment.GetEnvironmentVariable("WIGI_DEBUG") == "1";
 
         private void LogDebug(string message)
         {
+            if (!DebugEnabled) return;
             try
             {
                 File.AppendAllText(_logFile, "[" + DateTime.Now.ToString("HH:mm:ss") + "] STATUSLINE: " + message + "\n");

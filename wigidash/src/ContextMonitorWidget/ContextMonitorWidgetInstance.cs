@@ -33,6 +33,7 @@ namespace ClaudeCodeWidgets.ContextMonitor
         private static readonly TimeSpan SessionRefreshInterval = TimeSpan.FromSeconds(1);
 
         private string _logFile = @"C:\temp\widget_debug.txt";
+        private static readonly bool DebugEnabled = Environment.GetEnvironmentVariable("WIGI_DEBUG") == "1";
 
         public ContextMonitorWidgetInstance(IWidgetObject parent, WidgetSize widget_size, Guid instance_guid, string resource_path)
         {
@@ -65,6 +66,7 @@ namespace ClaudeCodeWidgets.ContextMonitor
 
         private void LogDebug(string message)
         {
+            if (!DebugEnabled) return;
             try
             {
                 File.AppendAllText(_logFile, "[" + DateTime.Now.ToString("HH:mm:ss") + "] CTX: " + message + "\n");

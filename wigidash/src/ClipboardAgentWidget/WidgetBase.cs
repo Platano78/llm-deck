@@ -12,7 +12,7 @@ namespace ClipboardAgentWidget
         public string Name { get { return "Clipboard Agent"; } }
         public string Description { get { return "AI clipboard toolkit: LLM actions, format, transform, snippets, token counter"; } }
         public string Author { get { return "WigiDash"; } }
-        public string Website { get { return "https://elmorlabs.com/"; } }
+        public string Website { get { return "https://github.com/Platano78/wigi-llm"; } }
         public Version Version { get { return new Version(1, 0, 0); } }
         public SdkVersion TargetSdk { get { return WidgetUtility.CurrentSdkVersion; } }
         public List<WidgetSize> SupportedSizes { get { return new List<WidgetSize> { new WidgetSize(5, 2), new WidgetSize(4, 2), new WidgetSize(2, 2) }; } }

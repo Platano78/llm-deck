@@ -144,7 +144,7 @@ namespace LLMBrainMonitorWidget
                         g.DrawString("56.6 t/s", titleFont, cyanBrush, 200, 8);
                     }
 
-                    g.DrawString("VRAM 12.4/16GB", smallFont, Brushes.Gray, 360, 12);
+                    g.DrawString("VRAM --/--GB", smallFont, Brushes.Gray, 360, 12);
                 }
 
                 // Fake waveform preview

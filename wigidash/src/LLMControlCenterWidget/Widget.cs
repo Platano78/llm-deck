@@ -180,7 +180,7 @@ namespace LLMControlCenterWidget
                     {
                         g.FillRectangle(fillBrush, barX, y, fillW, 14);
                     }
-                    g.DrawString("12.4/16 GB", smallFont, Brushes.White, barX + 2, y + 1);
+                    g.DrawString("--/-- GB", smallFont, Brushes.White, barX + 2, y + 1);
 
                     y += 32;
 

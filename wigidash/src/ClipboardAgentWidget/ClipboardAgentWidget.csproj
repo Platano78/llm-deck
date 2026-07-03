@@ -48,7 +48,7 @@
     <Reference Include="System.Data" />
     <Reference Include="System.Xml" />
     <Reference Include="WigiDashWidgetFramework">
-      <HintPath>..\..\shared\WigiDashWidgetFramework.dll</HintPath>
+      <HintPath>WigiDashWidgetFramework.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
@@ -62,11 +62,6 @@
     <Compile Include="ActionButton.cs" />
     <Compile Include="ContentDetector.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Include="icon.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

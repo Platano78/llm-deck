@@ -46,6 +46,14 @@ namespace WigiLlm.Shared
         private static VramInfo _cachedLocal = new VramInfo();
         private static DateTime _lastQuery = DateTime.MinValue;
         private static readonly object _lock = new object();
+        private static readonly HttpClient _httpClient = CreateHttpClient();
+
+        private static HttpClient CreateHttpClient()
+        {
+            var client = new HttpClient();
+            client.Timeout = TimeSpan.FromSeconds(3);
+            return client;
+        }
 
         /// <summary>
         /// Get local GPU VRAM via nvidia-smi.exe. Thread-safe, cached.
@@ -107,20 +115,16 @@ namespace WigiLlm.Shared
         {
             try
             {
-                using (var client = new HttpClient())
-                {
-                    client.Timeout = TimeSpan.FromSeconds(3);
-                    string json = await client.GetStringAsync(url);
-                    var serializer = new JavaScriptSerializer();
-                    var data = serializer.Deserialize<Dictionary<string, object>>(json);
+                string json = await _httpClient.GetStringAsync(url);
+                var serializer = new JavaScriptSerializer();
+                var data = serializer.Deserialize<Dictionary<string, object>>(json);
 
-                    if (data != null && data.ContainsKey("vram_used_mb") && data.ContainsKey("vram_total_mb"))
-                    {
-                        float used = 0, total = 0;
-                        float.TryParse(data["vram_used_mb"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out used);
-                        float.TryParse(data["vram_total_mb"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out total);
-                        return new VramInfo { UsedMB = used, TotalMB = total };
-                    }
+                if (data != null && data.ContainsKey("vram_used_mb") && data.ContainsKey("vram_total_mb"))
+                {
+                    float used = 0, total = 0;
+                    float.TryParse(data["vram_used_mb"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out used);
+                    float.TryParse(data["vram_total_mb"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out total);
+                    return new VramInfo { UsedMB = used, TotalMB = total };
                 }
             }
             catch { }

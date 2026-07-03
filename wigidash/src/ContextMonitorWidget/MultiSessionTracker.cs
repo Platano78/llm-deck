@@ -14,6 +14,7 @@ namespace ClaudeCodeWidgets.ContextMonitor
         private static readonly TimeSpan SessionTimeout = TimeSpan.FromHours(5);
         private const int MaxSessions = 6;
         private string _logFile = @"C:\temp\widget_debug.txt";
+        private static readonly bool DebugEnabled = Environment.GetEnvironmentVariable("WIGI_DEBUG") == "1";
 
         public MultiSessionTracker()
         {
@@ -23,6 +24,7 @@ namespace ClaudeCodeWidgets.ContextMonitor
 
         private void LogDebug(string message)
         {
+            if (!DebugEnabled) return;
             try
             {
                 System.IO.File.AppendAllText(_logFile, "[" + DateTime.Now.ToString("HH:mm:ss") + "] TRACKER: " + message + "\n");

@@ -337,10 +337,15 @@ namespace LLMLauncherWidget
 
         private static string _logFile = null;
         private static readonly object _logLock = new object();
-        
+        // File logging is opt-in: set WIGI_DEBUG=1 to enable. Debug.WriteLine stays on.
+        private static readonly bool _debugEnabled = Environment.GetEnvironmentVariable("WIGI_DEBUG") == "1";
+
         private void LogDetectionInfo(string message)
         {
             System.Diagnostics.Debug.WriteLine("[LLMLauncher] " + message);
+
+            if (!_debugEnabled)
+                return;
 
             // Write to file for debugging - try multiple locations
             try

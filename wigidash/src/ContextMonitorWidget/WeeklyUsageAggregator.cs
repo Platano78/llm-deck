@@ -24,6 +24,7 @@ namespace ClaudeCodeWidgets.ContextMonitor
         private static readonly string BasePath = WslPaths.UnderHome(".claude/projects");
         private const decimal FallbackWeeklyLimit = 100.00m;
         private string _logFile = @"C:\temp\widget_debug.txt";
+        private static readonly bool DebugEnabled = Environment.GetEnvironmentVariable("WIGI_DEBUG") == "1";
 
         private static decimal ResolveWeeklyLimit()
         {
@@ -43,6 +44,7 @@ namespace ClaudeCodeWidgets.ContextMonitor
 
         private void LogDebug(string message)
         {
+            if (!DebugEnabled) return;
             try
             {
                 System.IO.File.AppendAllText(_logFile, "[" + DateTime.Now.ToString("HH:mm:ss") + "] COST: " + message + "\n");

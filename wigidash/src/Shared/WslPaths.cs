@@ -19,6 +19,7 @@ namespace WigiLlm.Shared
         private const string DistroEnvVar = "WSL_DISTRO";
         private const string UserHomeEnvVar = "WSL_USER_HOME";
         private const string UserEnvVar = "WSL_USER";
+        private static readonly bool DebugEnabled = Environment.GetEnvironmentVariable("WIGI_DEBUG") == "1";
 
         /// <summary>
         /// Resolved distro name. Reads the WSL_DISTRO environment variable
@@ -95,6 +96,7 @@ namespace WigiLlm.Shared
 
         private static void LogPathDebug(string msg)
         {
+            if (!DebugEnabled) return;
             try { System.IO.File.AppendAllText(@"C:\temp\widget_debug.txt", "[" + DateTime.Now.ToString("HH:mm:ss") + "] WSLPATH: " + msg + "\n"); }
             catch { }
         }

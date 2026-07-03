@@ -10,6 +10,7 @@
     <RootNamespace>LLMModelSelectorWidget</RootNamespace>
     <AssemblyName>B2C3D4E5-F6A7-8901-2345-678901BCDEF0</AssemblyName>
     <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <!-- LangVersion intentionally unpinned: uses C#6+ (string interpolation, null-conditional ?., expression-bodied members) -->
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
