@@ -21,8 +21,20 @@ When pausing or finishing, capture below so the next session can resume cold:
 - **Next step:** (the single next action)
 
 ### Latest handoff
-- **Date:** 2026-06-16
-- **Area touched:** repo root — ICM retrofit only (no source changed)
-- **Files changed:** added `AGENTS.md`, `_pickup-handoff.md`; prepended redirect to `CLAUDE.md`
-- **State:** verified — all AGENTS.md Inputs paths grep-confirmed present
-- **Next step:** none pending; use the router for the next real task
+- **Date:** 2026-07-03 (overnight autonomous crew run)
+- **Area touched:** all — executed Phases 0-4 of `docs/plans/wigi-llm-completion-plan.md`
+- **Files changed:** LLMLauncherWidget (JsonConfig.cs parser, thread safety, Process disposal,
+  settings fix, ProcessLauncher.cs deleted); scripts (loopback defaults); 9 widgets'
+  cleanup (WIGI_DEBUG log gating, csproj hygiene, ClipboardAgent build fix);
+  .github/workflows/ci.yml; CHANGELOG v2.2.0 entry; README (ROUTER_HOST, WIGI_DEBUG,
+  trust model). Commits 8b01fdc..HEAD.
+- **State:** verified — all 9 affected widgets build Release exit 0 via msbuild;
+  11/11 JSON round-trip harness checks; haiku adversarial passes clean; NOT yet
+  deployed to the panel.
+- **Build note:** DLL-next-to-csproj holds for all (ClipboardAgent HintPath fixed to
+  conform); icons all paired (CI now enforces).
+- **Next step:** USER on-panel smoke test (rebuild+deploy launcher, tap a model button,
+  radio switch, KILL, open settings), then `git push` and tag/release v2.2.0. Note:
+  untracked `scripts/voice-agent-toggle.sh` was found in the tree — not mine, decide
+  whether to track it. Plan checkboxes in docs/plans/wigi-llm-completion-plan.md
+  need ticking; "widget tier decision" (Phase 4, maintained/frozen) is still open.

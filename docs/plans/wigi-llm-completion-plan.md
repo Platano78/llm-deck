@@ -37,15 +37,15 @@ committed; lightweight CI guards the invariants; release tagged.
 
 ## 2. Phase 0 — Repo hygiene (≈30 min, zero risk)
 
-- [ ] **Commit the ICM router files.** `AGENTS.md`, `_pickup-handoff.md`, and the `CLAUDE.md`
+- [x] **Commit the ICM router files.** `AGENTS.md`, `_pickup-handoff.md`, and the `CLAUDE.md`
       redirect banner have sat uncommitted since 2026-06-16 despite the handoff marking them
       "verified." One commit.
-- [ ] **Remove the stray root screenshot** (`Screenshot2026-06-19090552.png`). It is a personal
+- [x] **Remove the stray root screenshot** (`Screenshot2026-06-19090552.png`). It is a personal
       Gmail capture — it must never be committed. Delete or move out of the repo.
-- [ ] **Fix the stale `CLAUDE.md` Key Files list.** It names only 5 experimental widgets and
+- [x] **Fix the stale `CLAUDE.md` Key Files list.** It names only 5 experimental widgets and
       omits ContextMonitor, MCPPulse, IntegrationHealth, ControlPanel, LLMStats, LLMStatus.
       Either sync it or thin it to defer fully to `AGENTS.md` (the accurate map).
-- [ ] **Fix `AGENTS.md` referencing a git-ignored file.** The "Docs & screenshots" area lists
+- [x] **Fix `AGENTS.md` referencing a git-ignored file.** The "Docs & screenshots" area lists
       `docs/showcase-posts.md`, which doesn't exist in a fresh public clone. Annotate it as
       private/optional or drop it from the Inputs.
 
@@ -55,7 +55,7 @@ committed; lightweight CI guards the invariants; release tagged.
 
 All in `wigidash/src/LLMLauncherWidget/`. These are verified defects, ordered by user impact.
 
-- [ ] **M3 — Replace the regex JSON parser and non-escaping writer** (`ButtonConfig.cs`).
+- [x] **M3 — Replace the regex JSON parser and non-escaping writer** (`ButtonConfig.cs`).
       - Parser: `@"""buttons""\s*:\s*\[([^\]]+)\]"` (`:144`) truncates at the first `]` inside
         any value; `router`/`serverPorts` parsing is similarly positional.
       - Writer: `SaveToFile` (`:255-302`) concatenates raw strings with no JSON escaping — a
@@ -70,16 +70,16 @@ All in `wigidash/src/LLMLauncherWidget/`. These are verified defects, ordered by
         Newtonsoft; that stays as-is.)
       - Gate: round-trip test — a config whose DisplayName contains `"`, `\`, and `]` parses,
         saves, and re-parses identically; both example configs still parse.
-- [ ] **M2 — Thread-safety on shared dictionaries** (`WidgetInstance.cs`).
+- [x] **M2 — Thread-safety on shared dictionaries** (`WidgetInstance.cs`).
       `_portFailureCount` (`:604`, keys added at `:648-651`, written from click path at `:1048`)
       and `_activeRadioGroupButton` (`:53`, written at `:1211,1228`, read at `:570-572,1456`)
       are mutated from background exec threads while the ~30 FPS update thread reads them; a
       resize during read throws or corrupts. Guard both with a lock object (simplest, matches
       the existing `_drawingMutex` idiom) or switch to manual locking around all touch points.
-- [ ] **M1 — Dispose `Process` objects** (`WidgetInstance.cs:1040,1087,1162,1261`). The widget
+- [x] **M1 — Dispose `Process` objects** (`WidgetInstance.cs:1040,1087,1162,1261`). The widget
       runs for days; every button click currently leaks a process handle. Wrap in `using`
       (the `GpuInfo.cs:75` pattern already does this correctly).
-- [ ] **L4 — Settings panel honors the configured router** (`SettingsUserControl.xaml.cs:24,34`).
+- [x] **L4 — Settings panel honors the configured router** (`SettingsUserControl.xaml.cs:24,34`).
       It hardcodes `127.0.0.1:8081`, ignoring the `buttons.json` `router` override from 9c120c6,
       so Online/Offline is wrong for non-default setups; and the blocking `TcpClient.Connect`
       has no timeout on the WPF UI thread. Read the configured host/port; use an async connect
@@ -92,50 +92,50 @@ panel — button click, radio-group switch, kill button, settings open — behav
 
 ## 4. Phase 2 — Safe network defaults
 
-- [ ] **H1 — Router binds `0.0.0.0` by default with no auth** (`scripts/start-router.sh:21`).
+- [x] **H1 — Router binds `0.0.0.0` by default with no auth** (`scripts/start-router.sh:21`).
       The llama.cpp router API (model load/unload + inference) is LAN-open for anyone who
       copy-pastes the script. Flip the default to `127.0.0.1` and document
       `ROUTER_HOST=0.0.0.0` as the explicit LAN opt-in (the WigiDash panel path goes through
       WSL exec, not the network, so the default use case doesn't need LAN binding).
-- [ ] **M4 — `gpu-vram-server.py` binds `0.0.0.0` with `Access-Control-Allow-Origin: *`**
+- [x] **M4 — `gpu-vram-server.py` binds `0.0.0.0` with `Access-Control-Allow-Origin: *`**
       (`:53,65`). Its whole purpose is remote VRAM readout, so LAN binding is the use case —
       but make it a conscious choice: default `--bind 127.0.0.1` and document the remote-use
       invocation in the script header + README.
-- [ ] **L1 — Document the buttons.json trust model.** `ScriptPath` is passed verbatim to
+- [x] **L1 — Document the buttons.json trust model.** `ScriptPath` is passed verbatim to
       `cmd.exe /c` (`WidgetInstance.cs:1034,1083,1158`). By design (it's the user's own
       config), but the README should carry one line: whoever can write buttons.json executes
       arbitrary commands as the panel host.
-- [ ] **Blast-radius note for `kill-all-llm.sh`** (`:22`): `pkill -9 -f "llama-server"`
+- [x] **Blast-radius note for `kill-all-llm.sh`** (`:22`): `pkill -9 -f "llama-server"`
       substring-matches any process command line. One header-comment line of awareness.
 
 ---
 
 ## 5. Phase 3 — Cleanup (small, mechanical)
 
-- [ ] **L2 — Delete dead `ProcessLauncher.cs`** (LLMLauncherWidget). No code calls it, but it
+- [x] **L2 — Delete dead `ProcessLauncher.cs`** (LLMLauncherWidget). No code calls it, but it
       IS listed in the `.csproj` — remove both the file and its `<Compile Include>` entry.
       It also references a `kill_switch.py` that doesn't exist in the repo.
-- [ ] **L3 — Gate debug logging.** `WslPaths.cs:98` and 5 ContextMonitor files append to
+- [x] **L3 — Gate debug logging.** `WslPaths.cs:98` and 5 ContextMonitor files append to
       `C:\temp\widget_debug.txt` unconditionally; `LLMLauncher.LogDetectionInfo` (`:327`)
       writes to the Desktop. Put file logging behind a single opt-in switch (env var or
       config flag) so released widgets don't write to disk continuously.
-- [ ] **L5 — Normalize csproj drift.** Add `<LangVersion>5</LangVersion>` to the 4 unpinned
+- [x] **L5 — Normalize csproj drift.** Add `<LangVersion>5</LangVersion>` to the 4 unpinned
       widgets (LLMBrainMonitor, LLMControlCenter, LLMModelSelector, LLMRouterStatus) —
       they're the older imports and the README already implies the constraint; pinning makes
       drift impossible. Optionally normalize the two nested `OutputPath`s.
-- [ ] **L6 — Neutralize hardcoded VRAM preview strings**
+- [x] **L6 — Neutralize hardcoded VRAM preview strings**
       (`LLMBrainMonitorWidget/Widget.cs:147`, `LLMControlCenterWidget/Widget.cs:183`) — static
       thumbnail renders bake in "16GB"; use a neutral placeholder like `--/-- GB`.
-- [ ] **L7 — Fix leftover SDK-template URL** (`ClipboardAgentWidget/WidgetBase.cs:15` points
+- [x] **L7 — Fix leftover SDK-template URL** (`ClipboardAgentWidget/WidgetBase.cs:15` points
       at elmorlabs.com; every other widget points at the project repo).
-- [ ] **L9 (optional) — Reuse `HttpClient`** in `GpuInfo.GetRemoteVramAsync` (`GpuInfo.cs:110`)
+- [x] **L9 (optional) — Reuse `HttpClient`** in `GpuInfo.GetRemoteVramAsync` (`GpuInfo.cs:110`)
       via a static instance. Mitigated today by the 5 s cache; do it while in the file.
 
 ---
 
 ## 6. Phase 4 — Guardrails + release
 
-- [ ] **Lightweight CI (GitHub Actions).** Full widget builds aren't CI-able (proprietary
+- [x] **Lightweight CI (GitHub Actions).** Full widget builds aren't CI-able (proprietary
       `WigiDashWidgetFramework.dll` can't be committed), but the repo's invariants are:
       1. every `wigidash/examples/*.json` parses (`jq empty`);
       2. `shellcheck` on `scripts/*.sh`;

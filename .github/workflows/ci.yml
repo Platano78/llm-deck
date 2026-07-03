@@ -1,0 +1,38 @@
+name: repo-invariants
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  invariants:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Example configs are valid JSON
+        run: |
+          for f in wigidash/examples/*.json; do
+            jq empty "$f" && echo "OK $f"
+          done
+
+      - name: Shellcheck scripts
+        run: |
+          sudo apt-get install -y shellcheck >/dev/null
+          shellcheck -S warning scripts/*.sh
+
+      - name: Python compiles
+        run: python3 -m py_compile scripts/gpu-vram-server.py
+
+      - name: Icons are paired (active/off)
+        run: |
+          cd wigidash/icons
+          fail=0
+          for f in icon_*_active.png; do
+            [ -e "${f%_active.png}_off.png" ] || { echo "UNPAIRED: $f"; fail=1; }
+          done
+          for f in icon_*_off.png; do
+            [ -e "${f%_off.png}_active.png" ] || { echo "UNPAIRED: $f"; fail=1; }
+          done
+          exit $fail

@@ -319,6 +319,7 @@ The widgets that read files from WSL (Context Monitor, MCP Pulse, Integration He
 | `WSL_USER_HOME` | _(see below)_ | Full WSL home path, e.g. `/home/foo`. Use PowerShell's `[Environment]::SetEnvironmentVariable(...)` instead of `setx` — `setx` embeds literal quote chars into the value (the widget defensively strips them, but cleaner to avoid). |
 | `WSL_USER` | _(see below)_ | Username only — builds `/home/<name>` if `WSL_USER_HOME` unset |
 | `CC_ANIMATION_INTENSITY` | `adaptive` | Context Monitor only. `subtle` = restrained motion everywhere; `bold` = pronounced motion at all tiers; `adaptive` = quiet at calm, bold at busy/alarm. |
+| `WIGI_DEBUG` | _(unset)_ | Set to `1` to enable debug log files: `C:\temp\widget_debug.txt` for the WSL-reading widgets, and the launcher's detection log (Desktop, falling back to the widget dir / `%TEMP%`). Off by default — released widgets no longer write logs continuously. |
 
 Resolution order for the WSL user-home path: `WSL_USER_HOME` → `WSL_USER` → lowercased `Environment.UserName` (verified to exist) → first real directory under `\\wsl.localhost\<distro>\home\`. This last step means the widget usually Just Works without any env var set, even when your WSL username differs from your Windows username.
 
