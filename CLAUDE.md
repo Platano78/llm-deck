@@ -1,5 +1,9 @@
 # Wigi-LLM
 
+> **First, read `AGENTS.md` in this directory and follow its routing.** It is the canonical
+> brain (areas, Inputs tables, pickup/handoff). This file is retained as Layer-3 reference
+> detail (key files, architecture, build rules) for the area you route into.
+
 A widget suite for the G.SKILL WigiDash touchscreen panel providing hardware-level control and monitoring for local LLM infrastructure.
 
 ## What This Is
@@ -17,7 +21,8 @@ Six C# WigiDash widgets that turn the panel into a dedicated control surface for
 - `wigidash/icons/` — Pixel art icon set for model buttons
 - `wigidash/src/LLMLauncherWidget/` — The daily-driver widget (reads buttons.json at runtime)
 - `wigidash/src/Shared/GpuInfo.cs` — Shared GPU VRAM detection helper used by the experimental widgets
-- `wigidash/src/{LLMControlCenter,LLMBrainMonitor,LLMRouterStatus,LLMModelSelector,ClipboardAgent}Widget/` — Experimental C# widgets
+- `wigidash/src/Shared/WslPaths.cs` — Shared WSL POSIX → Windows path translation helper
+- `wigidash/src/*Widget/` (all except LLMLauncherWidget) — Experimental C# widgets; the complete, current list lives in the `AGENTS.md` Areas table
 
 ## Architecture
 
