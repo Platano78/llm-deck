@@ -149,7 +149,7 @@ panel — button click, radio-group switch, kill button, settings open — behav
       LLMModelSelector, LLMRouterStatus (the 4 pre-Shared-era imports); ControlPanel still has
       its `TODO: Implement button actions` (`ControlPanelWidgetInstance.cs:156`) — either wire
       it or mark it frozen.
-- [ ] **Release v2.2.0.** CHANGELOG entry covering Phases 1-3 (correctness fixes, safe
+- [x] **Release v2.2.0.** CHANGELOG entry covering Phases 1-3 (correctness fixes, safe
       defaults, cleanup), tag, GitHub release. Update `_pickup-handoff.md` §handoff.
 
 ---
