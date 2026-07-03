@@ -15,7 +15,11 @@ if [[ -x "$SCRIPT_DIR/start-router.sh" ]]; then
     "$SCRIPT_DIR/start-router.sh" stop 2>/dev/null || true
 fi
 
-# Fallback: force-kill any remaining llama-server processes
+# Fallback: force-kill any remaining llama-server processes.
+# NOTE: pkill -f substring-matches the FULL command line of every process, so
+# anything with "llama-server" in its args (e.g. an editor open on a file by
+# that name) gets killed too. Acceptable for a dedicated kill switch; rename
+# here if your environment has lookalike processes.
 sleep 0.5
 if pgrep -f "llama-server" > /dev/null 2>&1; then
     echo "  Force killing remaining llama-server processes..."

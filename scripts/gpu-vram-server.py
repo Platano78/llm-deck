@@ -4,8 +4,11 @@ Lightweight HTTP server that exposes GPU VRAM usage via JSON.
 Run this on any machine with an NVIDIA GPU to enable remote VRAM monitoring.
 
 Usage:
-    python3 gpu-vram-server.py              # default port 8089
-    python3 gpu-vram-server.py --port 9090  # custom port
+    python3 gpu-vram-server.py                  # loopback only, port 8089
+    python3 gpu-vram-server.py --port 9090      # custom port
+    python3 gpu-vram-server.py --bind 0.0.0.0   # expose to the LAN (required
+                                                # for remote widget monitoring;
+                                                # no auth, so opt in explicitly)
 
 Endpoint:
     GET /gpu  ->  {"vram_used_mb": 15719, "vram_total_mb": 16303}
@@ -62,7 +65,8 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="GPU VRAM info server")
     parser.add_argument("--port", type=int, default=8089)
-    parser.add_argument("--bind", default="0.0.0.0")
+    parser.add_argument("--bind", default="127.0.0.1",
+                        help="interface to bind (default loopback; use 0.0.0.0 to serve the LAN)")
     args = parser.parse_args()
 
     server = HTTPServer((args.bind, args.port), Handler)

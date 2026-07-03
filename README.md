@@ -97,6 +97,7 @@ It expects a `llama-server` binary and a models-preset config. Point it at yours
 | `LLAMA_SERVER_BIN` | `./build/bin/llama-server` | Path to the `llama-server` binary |
 | `ROUTER_CONFIG` | `./router-config.ini` | Path to your `--models-preset` config |
 | `ROUTER_PORT` | `8081` | Port the router listens on |
+| `ROUTER_HOST` | `127.0.0.1` | Interface the router binds. Loopback by default — the panel reaches it via WSL exec, and the router API has no auth. Set `0.0.0.0` to expose it to your LAN deliberately |
 
 > `router-config.ini` is your own llama.cpp models-preset file (which presets exist, their model paths, GPU layers, etc.) — it's per-user and not bundled in this repo, exactly like `buttons.json`.
 
@@ -109,7 +110,9 @@ The **KILL** button's script. Stops the router gracefully via `start-router.sh s
 Lightweight Python HTTP server for exposing GPU VRAM on remote machines. Used by the experimental widgets for cross-network VRAM monitoring.
 
 ```bash
-python3 scripts/gpu-vram-server.py            # default port 8089
+python3 scripts/gpu-vram-server.py                # loopback only, port 8089
+python3 scripts/gpu-vram-server.py --bind 0.0.0.0 # expose to the LAN — required for
+                                                  # remote monitoring; no auth, opt in
 python3 scripts/gpu-vram-server.py --port 9090
 ```
 
@@ -191,6 +194,8 @@ The WigiDash runs on Windows. Model management scripts live in WSL2. The `wsl --
 ## Configuration Reference
 
 ### buttons.json
+
+> **Trust model:** every `scriptPath` in `buttons.json` is executed verbatim via `cmd.exe /c` when its button is tapped. Whoever can write this file can run arbitrary commands as the user hosting the WigiDash panel — treat it like a startup script, not like data.
 
 ```json
 {

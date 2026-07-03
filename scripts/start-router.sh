@@ -18,7 +18,10 @@ CONFIG_FILE="${ROUTER_CONFIG:-${SCRIPT_DIR}/router-config.ini}"
 PID_FILE="/tmp/llama-router.pid"
 LOG_FILE="/tmp/llama-router.log"
 PORT="${ROUTER_PORT:-8081}"
-HOST="${ROUTER_HOST:-0.0.0.0}"
+# Loopback by default: the WigiDash panel reaches the router via WSL exec, not
+# the network, and the router API (model load/unload + inference) has no auth.
+# Set ROUTER_HOST=0.0.0.0 explicitly to expose it to the LAN.
+HOST="${ROUTER_HOST:-127.0.0.1}"
 MODELS_MAX="${ROUTER_MODELS_MAX:-3}"  # Max models resident simultaneously
 
 # Colors
